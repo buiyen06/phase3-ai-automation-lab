@@ -1,5 +1,10 @@
+import dns from "node:dns";
+import http from "node:http";
+import https from "node:https";
 import { formatBookingTime } from "@/lib/format";
 import type { BookingRecord } from "@/types";
+
+dns.setDefaultResultOrder("ipv4first");
 
 export interface TelegramAlertResult {
   notified: boolean;
@@ -46,6 +51,45 @@ function sanitizeLogError(error: unknown, token?: string): string {
     return rawMessage;
   }
   return rawMessage.split(token).join("[REDACTED_TOKEN]");
+}
+
+/** Force IPv4 socket transport so Node fetch/undici IPv6 stalls do not break api.telegram.org. */
+function postJsonIpv4(
+  endpoint: string,
+  payloadJson: string,
+  timeoutMs: number
+): Promise<{ status: number; bodyText: string }> {
+  const url = new URL(endpoint);
+  const transport = url.protocol === "http:" ? http : https;
+  const signal = AbortSignal.timeout(timeoutMs);
+
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      url,
+      {
+        method: "POST",
+        family: 4,
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payloadJson, "utf8"),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            bodyText: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      }
+    );
+    req.on("error", reject);
+    req.write(payloadJson);
+    req.end();
+  });
 }
 
 /** Build formatted HTML message for owner Telegram booking alert. */
@@ -98,24 +142,18 @@ export async function sendTelegramBookingAlert(
 
   const baseUrl = resolveTelegramApiBase();
   const endpoint = `${baseUrl}/bot${encodeURIComponent(token)}/sendMessage`;
-  const text = buildTelegramBookingMessage(booking, adminUrl);
+  const body = JSON.stringify({
+    chat_id: chatId,
+    text: buildTelegramBookingMessage(booking, adminUrl),
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+  });
 
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      }),
-      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
-      cache: "no-store",
-    });
-
+    const response = await postJsonIpv4(endpoint, body, TELEGRAM_TIMEOUT_MS);
     const durationMs = Date.now() - startedAt;
-    if (!response.ok) {
+
+    if (response.status < 200 || response.status >= 300) {
       console.error(
         `[telegram] sendMessage failed with HTTP ${response.status} in ${durationMs}ms`
       );
@@ -126,10 +164,15 @@ export async function sendTelegramBookingAlert(
       };
     }
 
-    const payload = (await response.json().catch(() => null)) as {
-      ok?: boolean;
-      description?: string;
-    } | null;
+    let payload: { ok?: boolean; description?: string } | null = null;
+    try {
+      payload = JSON.parse(response.bodyText) as {
+        ok?: boolean;
+        description?: string;
+      };
+    } catch {
+      payload = null;
+    }
 
     if (!payload?.ok) {
       console.error(
