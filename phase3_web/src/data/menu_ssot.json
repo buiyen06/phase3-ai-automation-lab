@@ -1,0 +1,152 @@
+[
+  {
+    "item_code": "MN01",
+    "item_name": "Lẩu Gà Lá É Đặc Biệt",
+    "category": "Món chính",
+    "price_vnd": 285000,
+    "branch_phone": "0912345678",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1547592166-23ac45744acd",
+    "description": "Nồi lẩu gà ta nấu lá é Phú Yên cho 2-3 người"
+  },
+  {
+    "item_code": "MN02",
+    "item_name": "Ba Chỉ Bò Mỹ Nướng Mật Ong",
+    "category": "Món chính",
+    "price_vnd": 165000,
+    "branch_phone": "0912345678",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1544025162-d76694265947",
+    "description": "Thịt bò nhập khẩu ướp mật ong rừng"
+  },
+  {
+    "item_code": "MN03",
+    "item_name": "Combo Gia Đình 4 Người",
+    "category": "Combo",
+    "price_vnd": 650000,
+    "branch_phone": "0912345678",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1555939594-58d7cb561ad1",
+    "description": "1 nồi lẩu lớn + 2 đĩa nướng + rau nấm"
+  },
+  {
+    "item_code": "MN04",
+    "item_name": "Trà Đào Cam Sả",
+    "category": "Đồ uống",
+    "price_vnd": 45000,
+    "branch_phone": "0987654321",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1556679343-c7306c1976bc",
+    "description": "Trà đào thanh mát kèm lát cam tươi"
+  },
+  {
+    "item_code": "MN05",
+    "item_name": "Cơm Chiên Hải Sản Trứng Muối",
+    "category": "Món chính",
+    "price_vnd": 140000,
+    "branch_phone": "0987654321",
+    "status": "out_of_stock",
+    "image_url": "https://images.unsplash.com/photo-1603133872878-684f208fb84b",
+    "description": "Tôm mực tươi và trứng muối bùi béo"
+  },
+  {
+    "item_code": "MN06",
+    "item_name": "Combo Tiệc Công Ty 10 Người",
+    "category": "Combo",
+    "price_vnd": 1800000,
+    "branch_phone": "0987654321",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1504674900247-0877df9cc836",
+    "description": "Set tiệc trọn gói 3 nồi lẩu + 5 món nướng"
+  },
+  {
+    "item_code": "MN07",
+    "item_name": "Nộm Hoa Chuối Tai Heo",
+    "category": "Khai vị",
+    "price_vnd": 75000,
+    "branch_phone": "0912345678",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd",
+    "description": "Chua ngọt giòn sần sật giải ngấy"
+  },
+  {
+    "item_code": "MN09",
+    "item_name": "Bò Lúc Lắc Khoai Tây Chiên",
+    "category": "Món chính",
+    "price_vnd": 195000,
+    "branch_phone": "0909111222",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c",
+    "description": "Thăn bò mềm xào tiêu đen ăn kèm khoai chiên"
+  },
+  {
+    "item_code": "MN10",
+    "item_name": "Nước Ép Dưa Hấu Nguyên Chất",
+    "category": "Đồ uống",
+    "price_vnd": 38000,
+    "branch_phone": "0909111222",
+    "status": "out_of_stock",
+    "image_url": "https://images.unsplash.com/photo-1527661591475-527312dd65f5",
+    "description": "Ép tươi 100% không đường hóa học"
+  },
+  {
+    "item_code": "MN11",
+    "item_name": "Sườn Nướng Tảng Sốt BBQ",
+    "category": "Món chính",
+    "price_vnd": 320000,
+    "branch_phone": "0909111222",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd",
+    "description": "Sườn heo nướng chậm 4 tiếng mềm rục"
+  },
+  {
+    "item_code": "MN13",
+    "item_name": "Combo Cặp Đôi Lãng Mạn",
+    "category": "Combo",
+    "price_vnd": 399000,
+    "branch_phone": "0909111222",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1414235077428-338989a2e8c0",
+    "description": "1 lẩu nhỏ + 1 đĩa nướng + 2 ly trà đào"
+  },
+  {
+    "item_code": "MN14",
+    "item_name": "Khoai Tây Lắc Phô Mai",
+    "category": "Khai vị",
+    "price_vnd": 55000,
+    "branch_phone": "0912345678",
+    "status": "out_of_stock",
+    "image_url": "https://images.unsplash.com/photo-1573080496219-bb080dd4f877",
+    "description": "Khoai chiên giòn phủ bột phô mai béo ngậy"
+  },
+  {
+    "item_code": "MN15",
+    "item_name": "Trà Chanh Giã Tay Quảng Đông",
+    "category": "Đồ uống",
+    "price_vnd": 35000,
+    "branch_phone": "0987654321",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd",
+    "description": "Thơm mùi chanh nước hoa giải nhiệt"
+  },
+  {
+    "item_code": "MN16",
+    "item_name": "Lẩu Thái Tomyum Hải Sản",
+    "category": "Món chính",
+    "price_vnd": 310000,
+    "branch_phone": "0912345678",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624",
+    "description": "Vị chua cay đậm đà kèm tôm sú và nghêu"
+  },
+  {
+    "item_code": "MN17",
+    "item_name": "Gà Rang Muối Lá Chanh",
+    "category": "Món chính",
+    "price_vnd": 175000,
+    "branch_phone": "0909111222",
+    "status": "available",
+    "image_url": "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b",
+    "description": "Da gà giòn rụm thơm lừng lá chanh non"
+  }
+]

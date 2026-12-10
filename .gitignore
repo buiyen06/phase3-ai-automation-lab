@@ -1,0 +1,29 @@
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Node.js / Next.js
+node_modules/
+.next/
+out/
+phase3_web/node_modules/
+phase3_web/.next/
+phase3_web/out/
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+phase3_lead_pipeline/.venv/
+phase3_lead_pipeline/__pycache__/
+phase3_lead_pipeline/.pytest_cache/
+
+# OS & Editor
+.DS_Store
+Thumbs.db

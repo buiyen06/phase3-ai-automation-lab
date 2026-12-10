@@ -1,0 +1,26 @@
+lead_id,company_name,industry,phone,website,email,employee_count,city
+LD01, Nhà Hàng Lẩu Thảo Mộc An Nhiên ,F&B,0912.345.678,www.lauanNhien.vn,contact@lauannhien.vn,35 nhân sự,HCM
+LD02,Trung Tâm Anh Ngữ Horizon,Giáo dục,+84 988 112 233,https://horizonenglish.edu.vn,info@horizonenglish.edu.vn,25,Hà Nội
+LD03,Phòng Khám Nha Khoa Nụ Cười Việt,Y tế,84909334455,nhakhoanucuoiviet.vn,cskh@nhakhoanucuoiviet.vn,18-25,TPHCM
+LD04,Nhà Hàng Lẩu Thảo Mộc An Nhiên,f&b,0912 345 678,https://lauannhien.vn/menu,,35,TP.HCM
+LD05,Cửa Hàng Hoa Tươi Mùa Xuân,Bán lẻ,0934-556-677,none,hoamuaxuan@gmail.com,6,Đà Nẵng
+LD06,Công Ty TNHH Bếp Sạch Miền Trung,F&B,0911223344,bepsachmientrung.com,sales@bepsachmientrung.com,42,Đà Nẵng
+LD07,,Giáo dục,0977889900,https://thieuten.edu.vn,test@thieuten.edu.vn,15,Hà Nội
+LD08,Học Viện Mỹ Thuật Sáng Tạo,giáo dục,0966 445 566,https://mythuatsangtao.vn,tuyensinh@mythuatsangtao.vn,12,HN
+LD09,Phòng Khám Da Liễu Tâm Đức,y tế,091234,https://dalieutamduc.vn,info@dalieutamduc.vn,20,TP.HCM
+LD10,Chuỗi Cà Phê Rang Mộc 1990,F&B,(+84) 903 778 899,https://caphe1990.vn,hello@caphe1990.vn,50,TP.HCM
+LD11,Trung Tâm Ngoại Ngữ Horizon Chi Nhánh 2,Giáo dục,0988112233,https://www.horizonenglish.edu.vn,branch2@horizonenglish.edu.vn,25,Hà Nội
+LD12,Dịch Vụ Vệ Sinh Công Nghiệp Sạch 24h,Dịch vụ,0945.667.788,vesinh24h.vn,lienhe@vesinh24h.vn,30,TP.HCM
+LD13,Xưởng Cơ Khí Chế Tạo Hùng Cường,Khác,0918 223 344,chưa có,khonghople_email,40,Bình Dương
+LD14,Tiệm Bánh Ngọt Mây Trắng,F&B,0938-112-244,,tiembanhmaytrang@gmail.com,8,Cần Thơ
+LD15,Hệ Thống Phòng Tập Pilates Zen,Y tế,0902 889 911,https://pilateszen.vn,booking@pilateszen.vn,14,TP.HCM
+LD16,Siêu Thị Mini Hữu Cơ Xanh,Bán lẻ,+84915667788,https://huucoxanh.vn,order@huucoxanh.vn,22,Hà Nội
+LD17,Trung Tâm Luyện Thi IELTS Pro,Giáo dục,0972.334.455,ieltspro.edu.vn,,16,Đà Nẵng
+LD18,Công Ty Vận Tải Đường Bộ An Phát,Khác,0919 887 766,https://vantaianphat.vn,info@vantaianphat.vn,60,Hải Phòng
+LD19,Nhà Hàng Hải Sản Biển Đông,F&B,0905 443 322,haisanbiendong.vn,datban@haisanbiendong.vn,45 nhân sự,Đà Nẵng
+LD20,Phòng Khám Thú Y PetCare Plus,Y tế,84983554433,https://petcareplus.vn,care@petcareplus.vn,11,HN
+LD21,Studio Chụp Ảnh Cưới Ánh Dương,Dịch vụ,0961-223-355,https://anhduongstudio.vn,contact@anhduongstudio.vn,9,TP.HCM
+LD22,Quán Ăn Gia Đình Bếp Quê,F&B,0914 998 877,-,bepque@gmail.com,5,Đồng Nai
+LD23,Trường Mầm Non Song Ngữ Ánh Sao,Giáo dục,0908.776.655,https://anhsaokids.edu.vn,admissions@anhsaokids.edu.vn,32,TP.HCM
+LD24,Phòng Khám Nha Khoa Nụ Cười Việt (CS2),Y tế,0909-334-455,https://www.nhakhoanucuoiviet.vn,,18,HCM
+LD25,Cửa Hàng Phụ Kiện Công Nghệ TechZone,Bán lẻ,0981 223 366,techzone.vn,support@techzone.vn,12,Đà Nẵng

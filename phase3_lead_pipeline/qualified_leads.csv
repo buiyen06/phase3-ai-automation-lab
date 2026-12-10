@@ -1,0 +1,21 @@
+﻿lead_id,company_name,industry,phone,website,domain,email,employee_count,city,fit_score,tier
+LD01,Nhà Hàng Lẩu Thảo Mộc An Nhiên,F&B,0912345678,https://www.lauannhien.vn,lauannhien.vn,contact@lauannhien.vn,35,TP.HCM,100,A_HOT
+LD02,Trung Tâm Anh Ngữ Horizon,Giáo dục,0988112233,https://horizonenglish.edu.vn,horizonenglish.edu.vn,info@horizonenglish.edu.vn,25,Hà Nội,100,A_HOT
+LD03,Phòng Khám Nha Khoa Nụ Cười Việt,Y tế,0909334455,https://nhakhoanucuoiviet.vn,nhakhoanucuoiviet.vn,cskh@nhakhoanucuoiviet.vn,18,TP.HCM,100,A_HOT
+LD06,Công Ty TNHH Bếp Sạch Miền Trung,F&B,0911223344,https://bepsachmientrung.com,bepsachmientrung.com,sales@bepsachmientrung.com,42,Đà Nẵng,100,A_HOT
+LD08,Học Viện Mỹ Thuật Sáng Tạo,Giáo dục,0966445566,https://mythuatsangtao.vn,mythuatsangtao.vn,tuyensinh@mythuatsangtao.vn,12,Hà Nội,100,A_HOT
+LD10,Chuỗi Cà Phê Rang Mộc 1990,F&B,0903778899,https://caphe1990.vn,caphe1990.vn,hello@caphe1990.vn,50,TP.HCM,100,A_HOT
+LD15,Hệ Thống Phòng Tập Pilates Zen,Y tế,0902889911,https://pilateszen.vn,pilateszen.vn,booking@pilateszen.vn,14,TP.HCM,100,A_HOT
+LD19,Nhà Hàng Hải Sản Biển Đông,F&B,0905443322,https://haisanbiendong.vn,haisanbiendong.vn,datban@haisanbiendong.vn,45,Đà Nẵng,100,A_HOT
+LD20,Phòng Khám Thú Y PetCare Plus,Y tế,0983554433,https://petcareplus.vn,petcareplus.vn,care@petcareplus.vn,11,Hà Nội,100,A_HOT
+LD23,Trường Mầm Non Song Ngữ Ánh Sao,Giáo dục,0908776655,https://anhsaokids.edu.vn,anhsaokids.edu.vn,admissions@anhsaokids.edu.vn,32,TP.HCM,100,A_HOT
+LD12,Dịch Vụ Vệ Sinh Công Nghiệp Sạch 24h,Dịch vụ,0945667788,https://vesinh24h.vn,vesinh24h.vn,lienhe@vesinh24h.vn,30,TP.HCM,85,A_HOT
+LD16,Siêu Thị Mini Hữu Cơ Xanh,Bán lẻ,0915667788,https://huucoxanh.vn,huucoxanh.vn,order@huucoxanh.vn,22,Hà Nội,85,A_HOT
+LD17,Trung Tâm Luyện Thi IELTS Pro,Giáo dục,0972334455,https://ieltspro.edu.vn,ieltspro.edu.vn,,16,Đà Nẵng,85,A_HOT
+LD25,Cửa Hàng Phụ Kiện Công Nghệ TechZone,Bán lẻ,0981223366,https://techzone.vn,techzone.vn,support@techzone.vn,12,Đà Nẵng,85,A_HOT
+LD21,Studio Chụp Ảnh Cưới Ánh Dương,Dịch vụ,0961223355,https://anhduongstudio.vn,anhduongstudio.vn,contact@anhduongstudio.vn,9,TP.HCM,75,B_WARM
+LD18,Công Ty Vận Tải Đường Bộ An Phát,Khác,0919887766,https://vantaianphat.vn,vantaianphat.vn,info@vantaianphat.vn,60,Hải Phòng,60,B_WARM
+LD14,Tiệm Bánh Ngọt Mây Trắng,F&B,0938112244,,,tiembanhmaytrang@gmail.com,8,Cần Thơ,55,B_WARM
+LD22,Quán Ăn Gia Đình Bếp Quê,F&B,0914998877,,,bepque@gmail.com,5,Đồng Nai,55,B_WARM
+LD05,Cửa Hàng Hoa Tươi Mùa Xuân,Bán lẻ,0934556677,,,hoamuaxuan@gmail.com,6,Đà Nẵng,50,B_WARM
+LD13,Xưởng Cơ Khí Chế Tạo Hùng Cường,Khác,0918223344,,,,40,Bình Dương,20,C_COLD

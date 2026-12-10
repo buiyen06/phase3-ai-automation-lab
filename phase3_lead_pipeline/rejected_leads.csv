@@ -1,0 +1,3 @@
+﻿lead_id,company_name,industry,phone,website,email,employee_count,city,error_reason
+LD07,,Giáo dục,0977889900,https://thieuten.edu.vn,test@thieuten.edu.vn,15,Hà Nội,missing_company_name
+LD09,Phòng Khám Da Liễu Tâm Đức,y tế,091234,https://dalieutamduc.vn,info@dalieutamduc.vn,20,TP.HCM,invalid_phone

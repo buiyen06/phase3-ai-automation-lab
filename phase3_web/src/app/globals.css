@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-forest: #173D2B;
+  --color-forest-deep: #102B1E;
+  --color-cream: #FAF8F2;
+  --color-cream-soft: #F3EFE4;
+  --color-olive: #879B70;
+  --color-champagne: #C5A572;
+  --color-champagne-soft: #E8DCC7;
+  --color-ink: #17271E;
+  --color-muted: #526258;
+  --color-border-hairline: #E3DDD0;
+
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FAF8F2;
+    color: #17271E;
+  }
+
+  body {
+    background-color: #FAF8F2;
+    color: #17271E;
+    font-family: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
