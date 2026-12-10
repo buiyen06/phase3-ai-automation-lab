@@ -10,14 +10,17 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
 const FALLBACK_GEMINI_MODELS = [
+  "gemini-3.6-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
   "gemini-flash-latest",
   "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
 ] as const;
 const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
-const GEMINI_TIMEOUT_MS = 12_000;
+const ATTEMPT_TIMEOUT_MS = 7_500;
+const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 
 function resolveModelCandidates(): string[] {
   const raw = process.env.GEMINI_MODEL?.trim();
@@ -137,83 +140,56 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  try {
-    let response: Response | null = null;
-    for (let idx = 0; idx < models.length; idx += 1) {
-      const model = models[idx];
-      const endpoint = `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-      response = await fetch(endpoint, {
+  let finalResponse: Response | null = null;
+  let lastTransportError = "TransportError";
+  const deadline = Date.now() + 22_000;
+
+  for (let idx = 0; idx < models.length; idx += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 1500) {
+      break;
+    }
+
+    const model = models[idx];
+    const endpoint = `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+    try {
+      const attemptTimeout = Math.min(ATTEMPT_TIMEOUT_MS, remainingMs);
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
         },
         body: requestBody,
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        signal: AbortSignal.timeout(attemptTimeout),
         cache: "no-store",
       });
 
-      if (response.status === 404 && idx < models.length - 1) {
-        console.warn(`[chat] Model ${model} returned HTTP 404, trying fallback`);
+      finalResponse = response;
+      if (
+        RETRYABLE_UPSTREAM_STATUSES.has(response.status) &&
+        idx < models.length - 1
+      ) {
+        console.warn(
+          `[chat] Model ${model} returned HTTP ${response.status}, trying fallback`
+        );
         continue;
       }
       break;
-    }
-
-    if (!response) {
-      throw new Error("No Gemini response");
-    }
-
-    if (response.status === 429) {
-      console.error("[chat] Gemini API quota limit hit (HTTP 429)");
-      return NextResponse.json(
-        {
-          error:
-            "Trợ lý AI hiện đang vượt hạn mức phục vụ tạm thời. Quý khách vui lòng thử lại sau ít phút.",
-        },
-        { status: 503 }
+    } catch (error) {
+      lastTransportError = error instanceof Error ? error.name : "TransportError";
+      console.warn(
+        `[chat] Model ${model} transport error (${lastTransportError}), trying fallback`
       );
+      if (idx === models.length - 1) {
+        finalResponse = null;
+      }
     }
+  }
 
-    if (!response.ok) {
-      const errBody = (await response.json().catch(() => null)) as {
-        error?: { status?: string; message?: string };
-      } | null;
-      const safeDetail = errBody?.error?.status || `HTTP ${response.status}`;
-      console.error(
-        `[chat] Gemini API failed (${safeDetail}): ${(errBody?.error?.message ?? "").slice(0, 140)}`
-      );
-      return NextResponse.json(
-        {
-          error:
-            "Không thể nhận phản hồi từ Trợ lý AI lúc này. Quý khách vui lòng thử lại sau.",
-        },
-        { status: 502 }
-      );
-    }
-
-    const payload = (await response.json().catch(() => null)) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    } | null;
-
-    const rawText =
-      payload?.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("") ?? "";
-
-    const safeReply = sanitizeModelReply(
-      rawText,
-      validation.message,
-      collectKnownSecrets(),
-      validation.rawHistoryTexts ?? []
-    );
-
-    return NextResponse.json({ reply: safeReply }, { status: 200 });
-  } catch (error) {
-    const message = error instanceof Error ? error.name : "TransportError";
-    console.error(`[chat] Gemini request error (${message})`);
+  if (!finalResponse) {
+    console.error(`[chat] All Gemini model attempts failed (${lastTransportError})`);
     return NextResponse.json(
       {
         error:
@@ -222,4 +198,52 @@ export async function POST(request: NextRequest) {
       { status: 503 }
     );
   }
+
+  if (finalResponse.status === 429 || finalResponse.status === 503) {
+    console.error(`[chat] Gemini API quota/demand limit hit (HTTP ${finalResponse.status})`);
+    return NextResponse.json(
+      {
+        error:
+          "Trợ lý AI hiện đang vượt hạn mức hoặc quá tải tạm thời. Quý khách vui lòng thử lại sau ít phút.",
+      },
+      { status: 503 }
+    );
+  }
+
+  if (!finalResponse.ok) {
+    const errBody = (await finalResponse.json().catch(() => null)) as {
+      error?: { status?: string; message?: string };
+    } | null;
+    const safeDetail = errBody?.error?.status || `HTTP ${finalResponse.status}`;
+    console.error(
+      `[chat] Gemini API failed (${safeDetail}): ${(errBody?.error?.message ?? "").slice(0, 140)}`
+    );
+    return NextResponse.json(
+      {
+        error:
+          "Không thể nhận phản hồi từ Trợ lý AI lúc này. Quý khách vui lòng thử lại sau.",
+      },
+      { status: 502 }
+    );
+  }
+
+  const payload = (await finalResponse.json().catch(() => null)) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  } | null;
+
+  const rawText =
+    payload?.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? "")
+      .join("") ?? "";
+
+  const safeReply = sanitizeModelReply(
+    rawText,
+    validation.message,
+    collectKnownSecrets(),
+    validation.rawHistoryTexts ?? []
+  );
+
+  return NextResponse.json({ reply: safeReply }, { status: 200 });
 }
