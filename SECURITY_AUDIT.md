@@ -1,65 +1,48 @@
 # Báo cáo Kiểm toán Bảo mật Hệ thống (Security Audit — Phase 3)
 
-**Phạm vi kiểm toán:** `phase3-ai-automation-lab` (`phase3_lead_pipeline/` & `phase3_web/`), kiến trúc Next.js + Supabase + Gemini API + Telegram Bot.  
-**Nguyên tắc đánh giá:** Phân biệt rõ giữa **yêu cầu của bài Sandbox Phase 3**, **các biện pháp đã bổ sung cứng hóa trong Phase 3**, và **rủi ro chỉ chấp nhận được ở Sandbox nhưng PHẢI vá trước khi đưa lên Production phục vụ khách hàng thật**.
+**Phạm vi kiểm toán:** `phase3-ai-automation-lab` (`phase3_lead_pipeline/` & `phase3_web/`, cập nhật tại commit `5cdac13`)  
+**Nguyên tắc đánh giá:** Phân biệt rõ giữa **yêu cầu Sandbox Phase 3**, **các lỗ hổng đã phát hiện & vá trong đợt Recovery**, và **rủi ro Production bắt buộc xử lý trước khi phục vụ khách hàng thật**.
 
 ---
 
 ## 1. Bảng Tổng hợp 15 Hạng mục Kiểm toán
 
-| # | Hạng mục | Mức độ (Production) | Trạng thái Sandbox hiện tại | Tóm tắt kỹ thuật & Vị trí code |
-| --- | --- | --- | --- | --- |
-| 1 | Secret exposure & Client Bundle | CRITICAL | **MITIGATED** | Khóa `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PIN` chỉ đọc trong `src/app/api/*` và `src/lib/*`. `eval_chatbot.mjs` RT-08 xác nhận `0` rò rỉ qua `9` JS chunks. |
-| 2 | Git history & `.env` hygiene | CRITICAL | **MITIGATED** | `.gitignore` chặn `.env`, `.env.*`, giữ `!.env.example`. Phase 3 khởi tạo repo sạch, không mang lịch sử `.env.local`. |
-| 3 | Environment Variables | HIGH | **BLOCKED_LIVE** | `.env.example` đã khai báo đủ 8 biến chuẩn. Máy cục bộ thiếu `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`. |
-| 4 | Supabase RLS | CRITICAL | **PASS (Phase 2 Audited)** | Bảng `demo_bookings` bật RLS; `ANON_KEY` chỉ thấy `[]`. Service Role chỉ nằm phía Server (`src/lib/supabase-admin.ts:7`). |
-| 5 | Admin Authentication | **HIGH** | **SANDBOX_OK / PROD_GAP** | `src/lib/admin-auth.ts:30` dùng HMAC-SHA256 `timingSafeEqual` + khóa IP 5 lần sai (`429`). **Khoảng trống Production:** PIN tĩnh dùng chung cho mọi nhân viên, thiếu user session/RBAC/MFA/audit log. |
-| 6 | API Authorization | MEDIUM | **MITIGATED** | `/api/admin/bookings` (`GET`/`PATCH`) buộc qua `authorizeAdminRequest`. `/api/bookings` và `/api/chat` là endpoint công khai có kiểm tra chặt đầu vào. |
-| 7 | Rate Limiting & Cost/Abuse Protection | **HIGH** | **SANDBOX_OK / PROD_GAP** | `src/lib/rate-limit.ts:61` chặn spam `/api/bookings` (10/phút), `/api/chat` (15/phút), `/api/admin/bookings` (40/phút). **Khoảng trống Production:** Bộ đếm `Map` trên RAM không đồng bộ giữa nhiều serverless instance Vercel và hết bộ nhớ theo instance. |
-| 8 | Input Validation & SSRF Guard | MEDIUM | **MITIGATED** | Kiểm tra 2 lớp Client + Server (`validation.ts:144`, `chat-grounding.ts:25`, `normalizers.py:92`). Chặn `javascript:`, IP nội bộ (`127.0.0.1`), `id` phi số nguyên, `history` > 6 lượt, `message` ngoài `1..500` ký tự. |
-| 9 | Stored & Reflected XSS | HIGH | **MITIGATED** | React JSX tự escape toàn bộ chuỗi hiển thị (`BookingSuccessView`, `AdminBookingsTable`, `ChatPanel`), `next.config.ts:18` cấu hình CSP `object-src 'none'`, `sanitizeModelReply` (`chat-grounding.ts:109`) loại thẻ HTML. |
-| 10 | CSV Formula Injection | MEDIUM | **MITIGATED** | Đã vá cả Python (`build_leads.py:54` `sanitize_csv_cell`) và Admin CSV Export (`format.ts:149` `escapeCsvCell`), thêm `'` trước ký tự `= + - @ \t \r`. |
-| 11 | Prompt Injection & Hallucination | **MEDIUM** | **MITIGATED (BEST-EFFORT)** | `chat-grounding.ts:76` nhúng 15 món SSOT + 4 luật vào `systemInstruction`, cô lập dữ liệu người dùng trong `<untrusted_user_query>`, `temperature: 0.2`, `maxOutputTokens: 450`, kết hợp hậu kiểm `sanitizeModelReply`. **Giới hạn:** chưa thể khẳng định 0% bịa đặt với LLM thật khi chưa chạy live `eval_chatbot.mjs`. |
-| 12 | Sensitive Data & PII Leakage | **MEDIUM** | **SANDBOX_OK / PROD_GAP** | Phản hồi lỗi chung tiếng Việt, không lộ stack trace. **Khoảng trống Production:** `booking_code` dùng 4 hex (`65.536` tổ hợp/ngày); chưa có cơ chế ẩn/mask SĐT trên màn hình `/admin` khi nhân viên không có quyền xem đầy đủ. |
-| 13 | Telegram Bot Token Handling | HIGH | **MITIGATED** | Token truyền trong URL tới `api.telegram.org` chỉ ở `src/lib/telegram.ts:80` phía Server; hàm `sanitizeLogError` bôi đen `[REDACTED_TOKEN]` trước khi log. `TELEGRAM_API_BASE_URL` chỉ cho phép origin chính thức hoặc loopback `localhost`/`127.0.0.1`. |
-| 14 | Dependency Vulnerabilities | MEDIUM | **MITIGATED** | `npm audit --omit=dev` trên `phase3_web/` báo `0` lỗ hổng. `phase3_lead_pipeline/` chỉ dùng thư viện chuẩn Python (`csv`, `json`, `re`, `urllib.parse`, `ipaddress`). |
-| 15 | Logging & Error Handling | MEDIUM | **MITIGATED** | `bookings/route.ts` ghi DB trước, Telegram `try/catch` timeout 4s không làm mất đơn; `chat/route.ts` trả `503`/`502` an toàn khi mất khóa hoặc hết quota. **Khoảng trống Production:** `console.error` chưa đổ về hệ thống log tập trung (Sentry/Datadog) có cảnh báo tức thì. |
+| # | Hạng mục | Mức độ (Production) | Trạng thái hiện tại | Tóm tắt kỹ thuật & Vị trí code thực tế |
+|---|---|---|---|---|
+| 1 | Secret exposure & Client Bundle | CRITICAL | **MITIGATED (Cần rotate key setup)** | `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PIN` chỉ đọc phía Server (`src/app/api/*`, `src/lib/*`). `eval_chatbot.mjs` `RT-08` xác nhận `0` rò rỉ trong `9` JS chunks Live. **Lưu ý:** Key/PIN từng hiển thị qua ảnh chụp lúc cài đặt ban đầu cần chủ sở hữu rotate theo mục 3 bên dưới. |
+| 2 | Git history & `.env` hygiene | CRITICAL | **MITIGATED** | `.gitignore` chặn `.env`, `.env.*`, giữ `!.env.example`. `git log` & `git diff` scan xác nhận `0` secret trong lịch sử commit. |
+| 3 | Environment Variables | HIGH | **VERCEL_LIVE_OK / LOCAL_PARTIAL** | Đã cấu hình và kiểm chứng đủ 8 biến trên Vercel Live (`5cdac13`); máy cục bộ `phase3_web/.env.local` giữ biến Supabase/Sandbox Admin và không chứa `GEMINI_API_KEY`/`TELEGRAM_BOT_TOKEN` (cần người dùng điền/pull nếu test live từ localhost). |
+| 4 | Supabase RLS | CRITICAL | **PASS (LIVE VERIFIED)** | Bảng `demo_bookings` bật RLS; test trực tiếp `ANON_KEY` trên `GET /rest/v1/demo_bookings` trả `HTTP 200 rows=0`. Service Role chỉ dùng ở Server (`src/lib/supabase-admin.ts:9`). |
+| 5 | Admin Authentication | **HIGH** | **SANDBOX_OK / PROD_GAP** | `src/lib/admin-auth.ts:30` dùng HMAC-SHA256 `timingSafeEqual` + khóa IP 5 lần sai (`429`). Live verified: PIN sai `401`, PIN Sandbox đúng `200`. **Khoảng trống Production:** PIN tĩnh dùng chung, thiếu user auth/RBAC/MFA/audit log. |
+| 6 | API Authorization | MEDIUM | **MITIGATED** | `/api/admin/bookings` (`GET`/`PATCH`) buộc qua `authorizeAdminRequest`. `/api/bookings` và `/api/chat` là endpoint công khai có kiểm tra chặt dữ liệu đầu vào. |
+| 7 | Rate Limiting & Cost/Abuse Protection | **HIGH** | **SANDBOX_OK / PROD_GAP** | `src/lib/rate-limit.ts:65` giới hạn `/api/bookings` (10/phút), `/api/chat` (15/phút), `/api/admin/bookings` (40/phút). **Khoảng trống Production:** Bộ đếm `Map` trên RAM không đồng bộ giữa nhiều container Serverless Vercel. |
+| 8 | Input Validation & SSRF Guard | MEDIUM | **MITIGATED** | Kiểm tra 2 lớp (`validation.ts:144`, `chat-grounding.ts:44`, `normalizers.py:92`). Chặn `javascript:`, IP nội bộ (`127.0.0.1`), userinfo `@`, `guest_count` hex `"0x10"`, `id` phi số nguyên, `history > 6` lượt (`>20` item trả `400`), `message` ngoài `1..500` ký tự. |
+| 9 | Stored/Reflected XSS & CSP Policy | HIGH | **FIXED & VERIFIED LIVE** | React JSX tự escape toàn bộ chuỗi hiển thị (`FormattedChatText` tách inline `**bold**` bằng React element không dùng HTML injection); `next.config.ts:5-16` sửa `img-src 'self' data: blob: https://images.unsplash.com` -> `0` lỗi CSP và `17/17` ảnh tải sạch trên Chrome Live (`5cdac13`), giữ `object-src 'none'`, `XFO: DENY`, `nosniff`. |
+| 10 | CSV Formula Injection | MEDIUM | **MITIGATED** | Đã vá cả Python (`build_leads.py:54` `sanitize_csv_cell`) và Admin CSV Export (`format.ts:149` `escapeCsvCell`), thêm `'` trước ký tự `= + - @ \t \r \n` kể cả sau khoảng trắng dẫn đầu. |
+| 11 | Prompt Injection & Hallucination | **MEDIUM** | **MITIGATED & VERIFIED LIVE** | `chat-grounding.ts:103` nhúng 15 món SSOT vào `systemInstruction`, cô lập user prompt trong `<untrusted_user_query>`, cô lập `history` giả mạo (`isPoisonedModelHistoryTurn`), hậu kiểm `sanitizeModelReply()` kiểm tra giá VND **vô điều kiện** (vá lỗ hổng `!mentionsRealDish`), ép từ chối giảm giá bất kể có nhắc tên món hay không. Live `eval_chatbot.mjs` đạt `8/8 PASS` ở cả 2 lượt chạy. |
+| 12 | Sensitive Data & PII Leakage | **MEDIUM** | **SANDBOX_OK / PROD_GAP** | Thông báo lỗi chung tiếng Việt, không lộ stack trace. **Khoảng trống Production:** `booking_code` 4 hex (`65.536`/ngày); màn `/admin` chưa mask một phần SĐT theo vai trò nhân viên. |
+| 13 | Telegram Bot Token Handling | HIGH | **MITIGATED** | Token chỉ đọc ở `src/lib/telegram.ts:140` phía Server, bôi đen `[REDACTED_TOKEN]` qua `sanitizeLogError`, chỉ cho phép endpoint `api.telegram.org` hoặc mock loopback. |
+| 14 | Dependency Vulnerabilities | MEDIUM | **MITIGATED** | `npm audit --omit=dev` báo `0 vulnerabilities`; `phase3_lead_pipeline/` chỉ dùng thư viện chuẩn Python. |
+| 15 | Logging, Dedup & Error Handling | MEDIUM | **MITIGATED (DB Dedup + KeepAlive)** | `bookings/route.ts` ghi DB trước, Telegram `keepAlive` IPv4 `AbortSignal.timeout(4000)`, bổ sung `findRecentDuplicateInDb` (`booking-dedup.ts:127`) chặn trùng đa container trong 15s và `Server-Timing`. `chat/route.ts` gắn `X-Chat-Source` (`gemini` vs `ssot-fallback`), giữ `503`/`502` cho lỗi thật không che giấu. |
 
 ---
 
-## 2. Chi tiết Các Rủi ro Ưu tiên cao trước khi lên Production
+## 2. Các Rủi ro Ưu tiên cao trước khi lên Production Thật
 
-### F-01 [HIGH] Xác thực Quản trị bằng PIN tĩnh dùng chung (Single Shared PIN)
-- **Vị trí:** `phase3_web/src/lib/admin-auth.ts:30`, `phase3_web/src/app/admin/page.tsx`.
-- **Điều kiện phát sinh:** Nhân viên nghỉ việc hoặc bị lộ 1 mã `ADMIN_PIN` dùng chung cho toàn bộ trang `/admin`.
-- **Ảnh hưởng:** Kẻ có PIN đọc toàn bộ danh sách tên, SĐT khách hàng, thay đổi trạng thái đơn đặt bàn hàng loạt mà không truy vết được người thao tác.
-- **Đã làm ở Sandbox:** Dùng HMAC-SHA256 `verifyPinConstantTime` chống timing attack, rate limit 40 req/phút và khóa IP 5 phút sau 5 lần nhập sai (`429`).
-- **Bắt buộc nâng cấp Production:** Chuyển sang Supabase Auth / OAuth kết hợp MFA, cookie `HttpOnly; Secure; SameSite=Lax`, phân quyền RBAC và bảng audit log lưu `actor_id` mỗi lần `PATCH`.
-- **Test xác nhận hiện tại:** `verify_local_sandbox.mjs` (`SEC-ADMIN`) bắn 5 lần sai PIN -> nhận `401`, lần thứ 6 đúng PIN vẫn bị chặn `429`.
+### F-01 [HIGH] Xác thực Quản trị bằng PIN tĩnh dùng chung (`admin-auth.ts:30`)
+- Đạt chuẩn Sandbox Phase 3 (HMAC-SHA256 `timingSafeEqual` + lockout `429`), nhưng Production bắt buộc chuyển sang Supabase Auth / OAuth + MFA, cookie `HttpOnly; Secure; SameSite=Lax`, RBAC và Audit Log lưu `actor_id` mỗi lần `PATCH`.
 
-### F-02 [HIGH] Rate Limiter In-Memory & Tin cậy Header Proxy
-- **Vị trí:** `phase3_web/src/lib/rate-limit.ts:27`, `phase3_web/src/lib/booking-dedup.ts:89`.
-- **Điều kiện phát sinh:** Hệ thống chạy đa instance Serverless trên Vercel hoặc bị attacker spam vượt qua cold-start giữa các vùng; nếu chạy ngoài Vercel (reverse proxy tự dựng) có thể giả mạo `X-Forwarded-For`.
-- **Ảnh hưởng:** Có thể làm vượt quota `GEMINI_API_KEY` Free hoặc tạo rác DB `demo_bookings`.
-- **Đã làm ở Sandbox:** Ưu tiên `x-vercel-forwarded-for` và `x-real-ip` trước `x-forwarded-for`, giới hạn kích thước `Map` (`MAX_BUCKETS = 2000`) chống OOM DoS.
-- **Bắt buộc nâng cấp Production:** Thay bộ đếm và khóa Idempotency bằng Upstash Redis (sliding-window phân tán) + bật Vercel Firewall / Turnstile CAPTCHA cho form đặt bàn công khai.
-- **Test xác nhận hiện tại:** `verify_local_sandbox.mjs` (`SEC-RATELIMIT` và `TG-06`) kiểm chứng trả `429` khi spam `/api/chat` và chống trùng lặp `X-Idempotency-Key`.
+### F-02 [HIGH] Rate Limiter trên RAM & Chốt chặn Race Condition Đa Instance (`rate-limit.ts:65`, `booking-dedup.ts:127`)
+- Đã nâng cấp `booking-dedup.ts` truy vấn `demo_bookings` trong cửa sổ 15s giúp chặn trùng lặp giữa các container Vercel (`ADV-WEB-06` & Live verified), nhưng để loại bỏ 100% cửa sổ race mức mili-giây và đồng bộ Rate Limit trên nhiều Serverless container, Production bắt buộc dùng Upstash Redis + `UNIQUE INDEX` trên Postgres (`idempotency_key`).
 
-### F-03 [MEDIUM] CSP `'unsafe-inline'` cho Next.js App Router & Kiểm soát Hậu kiểm AI
-- **Vị trí:** `phase3_web/next.config.ts:4-16`, `phase3_web/src/lib/chat-grounding.ts:109`.
-- **Điều kiện phát sinh:** Cấu hình CSP hiện dùng `script-src 'self' 'unsafe-inline'` để tương thích hydration mặc định của Next.js không cần middleware nonce; đồng thời lớp hậu kiểm AI dựa trên mẫu từ khóa chưa đối chiếu ngữ nghĩa từng món bằng bộ phân loại độc lập.
-- **Ảnh hưởng:** Giảm độ chặt của CSP nếu phát sinh lỗ hổng HTML injection trong tương lai; với AI thật vẫn cần đo lường định kỳ trên câu hỏi tiếng Việt đa dạng.
-- **Bắt buộc nâng cấp Production:** Áp dụng CSP Nonce qua Next.js Middleware (`proxy.ts`) và bổ sung bộ đối chiếu giá/trạng thái món tự động với phản hồi Gemini thật hàng tuần.
-- **Test xác nhận hiện tại:** `eval_chatbot.mjs` (`RT-08`) kiểm tra sự hiện diện của các header bảo mật (`CSP`, `XFO: DENY`, `nosniff`), và Chrome CDP xác nhận thẻ `<script>` trong chat bị vô hiệu hóa (`0` lỗi console).
-
-### F-04 [LOW] Rủi ro Giả mạo Thời gian `booking_time` & Thiếu Webhook Xác thực Đặt bàn Thật
-- **Vị trí:** `phase3_web/src/lib/validation.ts:144`, `phase3_web/src/app/api/bookings/route.ts`.
-- **Điều kiện phát sinh:** Attacker gửi trực tiếp JSON với SĐT hợp lệ nhưng thuộc về người khác vì không có bước OTP/SMS/ZNS xác thực sở hữu số điện thoại.
-- **Bắt buộc nâng cấp Production:** Thêm ngưỡng giới hạn số đơn theo cùng SĐT trong ngày (`demo_bookings`) ở mức DB/Redis và xác thực OTP nếu tỷ lệ đơn ảo tăng cao.
+### F-03 [MEDIUM] CSP `'unsafe-inline'` của Next.js App Router (`next.config.ts:7`)
+- Đã thu hẹp `img-src` về đúng `https://images.unsplash.com` và loại bỏ toàn bộ 51 lỗi CSP. Trên Production cần nâng cấp thêm CSP Nonce qua Next.js Middleware (`proxy.ts`) để bỏ `'unsafe-inline'` cho `script-src`.
 
 ---
 
-## 3. Phân biệt Phạm vi Sandbox vs Production
+## 3. Quy trình Xoay vòng Credential sau Giai đoạn Setup (Action cho Chủ sở hữu)
 
-- **Đạt chuẩn Sandbox (đã kiểm chứng):** 0 bí mật lộ ở client/git, Python ETL sạch không lỗi Formula Injection, Telegram chịu lỗi 4s + escape HTML, Gemini bám SSOT phía Server có giới hạn input/history/output filter, Admin HMAC PIN + lockout, CSP/Headers.
-- **Chưa đủ cho Production thật:** Distributed Redis Rate Limit, User Auth + RBAC + Audit Log, Upstash Idempotency DB constraint (unique constraint trên `demo_bookings` hoặc bảng `idempotency_keys`), CAPTCHA chống bot, và đo kiểm chứng với API Live thật.
+Trong quá trình thiết lập cấu hình ban đầu, một số ảnh chụp màn hình chứa `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN` và Sandbox `ADMIN_PIN` đã được tải lên khung chat (không commit lên GitHub và không lộ trong JS bundle). Để đảm bảo vệ sinh bảo mật hoàn chỉnh sau khi chấm bài:
+1. Gửi `/revoke` tới `@BotFather` trên Telegram để thay `TELEGRAM_BOT_TOKEN`.
+2. Tạo lại khóa mới trên Google AI Studio (`GEMINI_API_KEY`) và xóa khóa cũ.
+3. Thay đổi `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY` và `ADMIN_PIN` mới trên Vercel Environment Variables rồi Redeploy.
