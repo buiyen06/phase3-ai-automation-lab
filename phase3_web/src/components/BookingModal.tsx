@@ -32,7 +32,7 @@ export function BookingModal({ initialNote, onClose }: BookingModalProps) {
 
   // Synchronous lock prevents duplicate requests when user clicks rapidly in one tick.
   const submittingRef = useRef(false);
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const idempotencyRef = useRef<{ key: string; signature: string } | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -65,11 +65,13 @@ export function BookingModal({ initialNote, onClose }: BookingModalProps) {
       return;
     }
 
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current =
+    const payloadSignature = JSON.stringify(validation.data);
+    if (!idempotencyRef.current || idempotencyRef.current.signature !== payloadSignature) {
+      const nextKey =
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      idempotencyRef.current = { key: nextKey, signature: payloadSignature };
     }
 
     setFieldErrors({});
@@ -81,9 +83,9 @@ export function BookingModal({ initialNote, onClose }: BookingModalProps) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Idempotency-Key": idempotencyKeyRef.current,
+          "X-Idempotency-Key": idempotencyRef.current.key,
         },
-        body: JSON.stringify(validation.data),
+        body: payloadSignature,
       });
 
       const payload = (await response.json().catch(() => null)) as {
@@ -105,12 +107,12 @@ export function BookingModal({ initialNote, onClose }: BookingModalProps) {
             : null
         );
         setConfirmedBooking(payload.booking);
-        idempotencyKeyRef.current = null;
+        idempotencyRef.current = null;
         return;
       }
 
       if (response.status >= 400 && response.status < 500) {
-        idempotencyKeyRef.current = null;
+        idempotencyRef.current = null;
       }
 
       setSubmitError(

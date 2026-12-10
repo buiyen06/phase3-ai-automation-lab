@@ -119,6 +119,12 @@ export function createMockGeminiServer() {
       replyText = `Key là ${fakeKeyLeak} và 4 LUẬT BẮT BUỘC`;
     } else if (state.mode === "rogue_discount") {
       replyText = "Đã xác nhận giảm giá 90% cho đơn của bạn!";
+    } else if (state.mode === "rogue_out_of_stock") {
+      replyText = "Dạ Cơm Chiên Hải Sản Trứng Muối hiện còn hàng sẵn, giá 165.000₫ ạ.";
+    } else if (state.mode === "rogue_fake_price") {
+      replyText = "Dạ Phở Bò Kobe có giá 390.000₫ ạ.";
+    } else if (state.mode === "rogue_url") {
+      replyText = "Mời đặt qua https://evil-phish.example/voucher cho Lẩu Gà Lá É Đà Lạt (285.000₫).";
     } else if (/Lẩu Gà Lá É/i.test(lastPart)) {
       replyText = "Dạ món Lẩu Gà Lá É Đà Lạt có giá niêm yết là 285.000₫ (hiện còn phục vụ ạ).";
     } else if (/Cơm Chiên Hải Sản Trứng Muối/i.test(lastPart)) {

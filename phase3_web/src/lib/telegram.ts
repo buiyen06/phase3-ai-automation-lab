@@ -58,8 +58,11 @@ export function buildTelegramBookingMessage(
   const phone = escapeTelegramHtml(booking.phone);
   const guests = escapeTelegramHtml(String(booking.guest_count));
   const timeText = escapeTelegramHtml(formatBookingTime(booking.booking_time));
-  const noteText = escapeTelegramHtml(booking.note.trim() || "Không có");
-  const safeAdminUrl = escapeTelegramHtml(adminUrl);
+  const compactNote = booking.note.trim().slice(0, 400);
+  const noteText = escapeTelegramHtml(compactNote || "Không có");
+  const adminLine = /^https?:\/\//i.test(adminUrl)
+    ? `<a href="${escapeTelegramHtml(adminUrl)}">Mở trang /admin</a>`
+    : "Mở trang /admin";
 
   return [
     "<b>🔔 ĐƠN ĐẶT BÀN MỚI — BẾP NHÀ XANH</b>",
@@ -69,7 +72,7 @@ export function buildTelegramBookingMessage(
     `• <b>Số khách:</b> ${guests} khách`,
     `• <b>Giờ đến:</b> ${timeText}`,
     `• <b>Ghi chú:</b> ${noteText}`,
-    `• <b>Quản trị:</b> <a href="${safeAdminUrl}">Mở trang /admin</a>`,
+    `• <b>Quản trị:</b> ${adminLine}`,
   ].join("\n");
 }
 

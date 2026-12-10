@@ -33,9 +33,13 @@ function pruneCompleted(now: number): void {
 export function buildBookingFingerprint(
   phone: string,
   bookingTime: string,
-  customerName: string
+  customerName: string,
+  guestCount: number,
+  note: string
 ): string {
-  return `fp:${phone}|${bookingTime.trim()}|${customerName.trim().toLowerCase()}`;
+  const normName = customerName.trim().replace(/\s+/g, " ").toLowerCase();
+  const normNote = note.trim().replace(/\s+/g, " ").toLowerCase();
+  return `fp:${phone}|${bookingTime.trim()}|${guestCount}|${normName}|${normNote}`;
 }
 
 export function normalizeIdempotencyKey(rawKey: string | null): string | null {

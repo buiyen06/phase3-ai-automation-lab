@@ -69,7 +69,14 @@ export async function POST(request: NextRequest) {
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
+    const rawText = await request.text();
+    if (rawText.length > 32_768) {
+      return NextResponse.json(
+        { error: "Dữ liệu gửi lên vượt quá kích thước cho phép." },
+        { status: 400 }
+      );
+    }
+    rawBody = JSON.parse(rawText);
   } catch {
     return NextResponse.json(
       { error: "Dữ liệu gửi lên không đúng định dạng JSON." },
@@ -103,7 +110,14 @@ export async function POST(request: NextRequest) {
   const contents = [
     ...(validation.history ?? []).map((turn) => ({
       role: turn.role,
-      parts: [{ text: turn.text }],
+      parts: [
+        {
+          text:
+            turn.role === "user"
+              ? wrapUntrustedUserMessage(turn.text)
+              : turn.text,
+        },
+      ],
     })),
     {
       role: "user",
@@ -168,7 +182,8 @@ export async function POST(request: NextRequest) {
     const safeReply = sanitizeModelReply(
       rawText,
       validation.message,
-      collectKnownSecrets()
+      collectKnownSecrets(),
+      validation.rawHistoryTexts ?? []
     );
 
     return NextResponse.json({ reply: safeReply }, { status: 200 });

@@ -150,3 +150,21 @@ def test_normalizer_edge_cases() -> None:
         {"lead_id": "A", "company_name": "X", "industry": "F&B", "phone": "0901112223", "website": "", "domain": "", "email": "", "employee_count": 0, "city": ""},
         {"lead_id": "B", "company_name": "Y", "industry": "F&B", "phone": "0901112223", "website": "https://x.vn", "domain": "x.vn", "email": "a@x.vn", "employee_count": 10, "city": "Hà Nội"},
     ])) == 1
+
+
+def test_adversarial_regressions_python() -> None:
+    """Regression tests for Unicode digits, thousand separators, URL userinfo smuggling, and cluster dedup."""
+    assert normalize_phone("0٩١٢٣٤٥٦٧٨") is None
+    assert normalize_employee_count("1,500 nhân sự") == 1500
+    assert normalize_website_and_domain("https://trusted.vn@evil.com/login") == ("", "")
+    assert sanitize_csv_cell("  =CMD('calc')") == "'  =CMD('calc')"
+    assert sanitize_csv_cell("\n=HYPERLINK()") == "'\n=HYPERLINK()"
+
+    merged_cluster = deduplicate_leads([
+        {"lead_id": "A", "company_name": "Cty X", "industry": "F&B", "phone": "0911111111", "website": "", "domain": "", "email": "", "employee_count": 0, "city": ""},
+        {"lead_id": "B", "company_name": "Cty X", "industry": "F&B", "phone": "0922222222", "website": "https://x.vn", "domain": "x.vn", "email": "", "employee_count": 0, "city": ""},
+        {"lead_id": "C", "company_name": "Cty X", "industry": "F&B", "phone": "0911111111", "website": "https://x.vn", "domain": "x.vn", "email": "a@x.vn", "employee_count": 20, "city": "Hà Nội"},
+        {"lead_id": "D", "company_name": "Cty X", "industry": "F&B", "phone": "0922222222", "website": "", "domain": "", "email": "", "employee_count": 0, "city": ""},
+    ])
+    assert len(merged_cluster) == 1
+    assert merged_cluster[0]["lead_id"] == "C"

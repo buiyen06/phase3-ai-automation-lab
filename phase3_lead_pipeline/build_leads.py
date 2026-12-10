@@ -48,13 +48,13 @@ QUALIFIED_COLUMNS = [
     "tier",
 ]
 
-FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
 
 def sanitize_csv_cell(value: Any) -> str:
     """Prevent spreadsheet formula injection while preserving plain text."""
     text = str(value if value is not None else "")
-    if text and text.lstrip().startswith(FORMULA_PREFIXES):
+    if text and (text.startswith(("\t", "\r", "\n")) or text.lstrip().startswith(FORMULA_PREFIXES)):
         return f"'{text}"
     return text
 
@@ -139,12 +139,13 @@ def deduplicate_leads(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if _completeness_score(record) > _completeness_score(best):
             best = record
 
+        for key_phone, mapped_idx in list(by_phone.items()):
+            if mapped_idx in matched:
+                by_phone[key_phone] = primary_idx
+        for key_domain, mapped_idx in list(by_domain.items()):
+            if mapped_idx in matched:
+                by_domain[key_domain] = primary_idx
         for idx in matched:
-            old_rec = kept[idx]
-            if old_rec is not None:
-                by_phone.pop(old_rec["phone"], None)
-                if old_rec["domain"]:
-                    by_domain.pop(old_rec["domain"], None)
             if idx != primary_idx:
                 kept[idx] = None
 

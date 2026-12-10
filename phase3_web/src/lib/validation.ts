@@ -168,8 +168,8 @@ export function validateBookingInput(raw: {
   const guestNumber =
     typeof raw.guest_count === "number"
       ? raw.guest_count
-      : typeof raw.guest_count === "string" && raw.guest_count.trim() !== ""
-        ? Number(raw.guest_count)
+      : typeof raw.guest_count === "string" && /^\d+$/.test(raw.guest_count.trim())
+        ? Number(raw.guest_count.trim())
         : NaN;
   if (!Number.isInteger(guestNumber) || guestNumber < 1 || guestNumber > 50) {
     fieldErrors.guest_count = "Số lượng khách phải là số nguyên từ 1 đến 50.";

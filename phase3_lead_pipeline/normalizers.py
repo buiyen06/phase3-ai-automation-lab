@@ -74,7 +74,7 @@ def normalize_phone(value: Optional[str]) -> Optional[str]:
     elif compact.startswith("84"):
         compact = "0" + compact[2:]
 
-    return compact if re.fullmatch(r"0\d{9}", compact) else None
+    return compact if re.fullmatch(r"0\d{9}", compact, re.ASCII) else None
 
 
 def _is_public_hostname(hostname: str) -> bool:
@@ -101,14 +101,23 @@ def normalize_website_and_domain(value: Optional[str]) -> tuple[str, str]:
 
     candidate = cleaned if re.match(r"^https?://", lowered) else f"https://{cleaned}"
     parsed = urlparse(candidate)
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        return "", ""
+    if any(ch.isspace() for ch in candidate):
+        return "", ""
+
     hostname = (parsed.hostname or "").lower().rstrip(".")
     if not _is_public_hostname(hostname):
         return "", ""
 
     domain = hostname[4:] if hostname.startswith("www.") else hostname
-    netloc = parsed.netloc.lower()
-    path_suffix = candidate.split(parsed.netloc, 1)[1] if parsed.netloc and parsed.netloc in candidate else ""
-    normalized_url = f"https://{netloc}{path_suffix}"
+    try:
+        port_part = f":{parsed.port}" if parsed.port else ""
+    except ValueError:
+        return "", ""
+    path_part = parsed.path or ""
+    query_part = f"?{parsed.query}" if parsed.query else ""
+    normalized_url = f"https://{hostname}{port_part}{path_part}{query_part}"
     return normalized_url, domain
 
 
@@ -126,12 +135,15 @@ def normalize_employee_count(value: Optional[str]) -> int:
     if not cleaned:
         return 0
 
-    range_match = re.search(r"(\d+)\s*[-–]\s*(\d+)", cleaned)
+    # Strip thousand separators (e.g. "1,500" or "1.200") cleanly before numeric extraction.
+    compact_num = re.sub(r"(?<=\d)[.,](?=\d{3}(?:\D|$))", "", cleaned, flags=re.ASCII)
+
+    range_match = re.search(r"(\d+)\s*[-–]\s*(\d+)", compact_num, re.ASCII)
     if range_match:
         count = int(range_match.group(1))
         return count if count > 0 else 0
 
-    single_match = re.search(r"(-?\d+)", cleaned)
+    single_match = re.search(r"(-?\d+)", compact_num, re.ASCII)
     if single_match:
         count = int(single_match.group(1))
         return count if count > 0 else 0

@@ -150,7 +150,9 @@ export function escapeCsvCell(
   value: string | number | null | undefined
 ): string {
   const raw = String(value ?? "");
-  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const needsFormulaGuard =
+    /^[\t\r\n=+\-@]/.test(raw) || /^[=+\-@]/.test(raw.trimStart());
+  const neutralized = needsFormulaGuard ? `'${raw}` : raw;
   if (/[",\r\n\t]/.test(neutralized)) {
     return `"${neutralized.replace(/"/g, '""')}"`;
   }

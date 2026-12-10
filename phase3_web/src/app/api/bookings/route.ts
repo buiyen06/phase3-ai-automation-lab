@@ -39,7 +39,13 @@ function generateBookingCode(): string {
 
 function resolveAdminUrl(request: NextRequest): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  const rawOrigin = configured || request.nextUrl.origin;
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  const rawOrigin =
+    configured ||
+    (vercelProd ? `https://${vercelProd}` : "") ||
+    (vercelUrl ? `https://${vercelUrl}` : "") ||
+    request.nextUrl.origin;
   try {
     const parsed = new URL(rawOrigin);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
@@ -108,7 +114,14 @@ export async function POST(request: NextRequest) {
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
+    const rawText = await request.text();
+    if (rawText.length > 16_384) {
+      return NextResponse.json(
+        { error: "Dữ liệu gửi lên vượt quá kích thước cho phép." },
+        { status: 400 }
+      );
+    }
+    rawBody = JSON.parse(rawText);
   } catch {
     return NextResponse.json(
       { error: "Dữ liệu gửi lên không đúng định dạng JSON." },
@@ -141,7 +154,9 @@ export async function POST(request: NextRequest) {
   const fingerprintKey = buildBookingFingerprint(
     verifiedPayload.phone,
     verifiedPayload.booking_time,
-    verifiedPayload.customer_name
+    verifiedPayload.customer_name,
+    verifiedPayload.guest_count,
+    verifiedPayload.note
   );
   const dedupKeys = idempotencyKey
     ? [idempotencyKey, fingerprintKey]
