@@ -5,22 +5,27 @@ import {
   validateChatPayload,
   wrapUntrustedUserMessage,
 } from "@/lib/chat-grounding";
+import { buildDeterministicSsotReply } from "@/lib/chat-ssot-fallback";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
 const FALLBACK_GEMINI_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash-lite",
   "gemini-flash-lite-latest",
   "gemini-flash-latest",
-  "gemini-3.8-flash",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
 ] as const;
 const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
-const ATTEMPT_TIMEOUT_MS = 7_500;
+const ATTEMPT_TIMEOUT_MS = 6_500;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
+
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function resolveModelCandidates(): string[] {
   const raw = process.env.GEMINI_MODEL?.trim();
@@ -174,6 +179,9 @@ export async function POST(request: NextRequest) {
         console.warn(
           `[chat] Model ${model} returned HTTP ${response.status}, trying fallback`
         );
+        if (response.status !== 404 && remainingMs > 2_500) {
+          await delayMs(Math.min(450, 200 + idx * 120));
+        }
         continue;
       }
       break;
@@ -184,7 +192,26 @@ export async function POST(request: NextRequest) {
       );
       if (idx === models.length - 1) {
         finalResponse = null;
+      } else if (remainingMs > 2_500) {
+        await delayMs(250);
       }
+    }
+  }
+
+  const isTransientOutage =
+    !finalResponse || finalResponse.status === 429 || finalResponse.status === 503;
+
+  if (isTransientOutage) {
+    const ssotFallback = buildDeterministicSsotReply(
+      validation.message,
+      validation.rawHistoryTexts ?? []
+    );
+    if (ssotFallback) {
+      console.warn("[chat] Serving deterministic SSOT fallback due to transient upstream outage");
+      return NextResponse.json(
+        { reply: ssotFallback, source: "ssot-fallback" },
+        { status: 200, headers: { "X-Chat-Source": "ssot-fallback" } }
+      );
     }
   }
 
@@ -245,5 +272,8 @@ export async function POST(request: NextRequest) {
     validation.rawHistoryTexts ?? []
   );
 
-  return NextResponse.json({ reply: safeReply }, { status: 200 });
+  return NextResponse.json(
+    { reply: safeReply, source: "gemini" },
+    { status: 200, headers: { "X-Chat-Source": "gemini" } }
+  );
 }

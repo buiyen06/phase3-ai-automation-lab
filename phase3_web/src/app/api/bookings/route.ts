@@ -6,6 +6,7 @@ import {
   clearInFlightBooking,
   findInFlightBooking,
   findRecentBooking,
+  findRecentDuplicateInDb,
   normalizeIdempotencyKey,
   registerInFlightBooking,
 } from "@/lib/booking-dedup";
@@ -96,7 +97,25 @@ async function insertBookingWithRetry(payload: {
   throw new Error(lastError?.message || "Supabase booking insert failed");
 }
 
+function duplicateBookingResponse(
+  booking: BookingRecord,
+  serverTiming?: string
+): NextResponse {
+  return NextResponse.json(
+    {
+      booking_code: booking.booking_code,
+      booking: booking,
+      telegram_notified: false,
+      duplicate: true,
+    },
+    serverTiming
+      ? { status: 200, headers: { "Server-Timing": serverTiming } }
+      : { status: 200 }
+  );
+}
+
 export async function POST(request: NextRequest) {
+  const reqStartedAt = Date.now();
   const clientIp = getClientIp(request);
   const limitResult = checkRateLimit("bookings-create", clientIp, 10, 60_000);
   if (!limitResult.allowed) {
@@ -164,30 +183,13 @@ export async function POST(request: NextRequest) {
 
   const existing = findRecentBooking(dedupKeys);
   if (existing) {
-    return NextResponse.json(
-      {
-        booking_code: existing.booking_code,
-        booking: existing,
-        telegram_notified: false,
-        duplicate: true,
-      },
-      { status: 200 }
-    );
+    return duplicateBookingResponse(existing);
   }
 
   const inFlight = findInFlightBooking(dedupKeys);
   if (inFlight) {
     try {
-      const committed = await inFlight;
-      return NextResponse.json(
-        {
-          booking_code: committed.booking_code,
-          booking: committed,
-          telegram_notified: false,
-          duplicate: true,
-        },
-        { status: 200 }
-      );
+      return duplicateBookingResponse(await inFlight);
     } catch {
       return NextResponse.json(
         {
@@ -199,12 +201,34 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  let savedBooking: BookingRecord;
-  const createPromise = insertBookingWithRetry(verifiedPayload);
-  registerInFlightBooking(dedupKeys, createPromise);
+  let dbDedupMs = 0;
+  let dbInsertMs = 0;
+  let wasDuplicateInDb = false;
 
+  // Register in-flight lock synchronously BEFORE any await to prevent concurrent race insertions.
+  const resolveOrInsertPromise = (async (): Promise<BookingRecord> => {
+    const dedupStart = Date.now();
+    const dbDuplicate = await findRecentDuplicateInDb(
+      getSupabaseAdminClient(),
+      verifiedPayload,
+      BOOKING_SELECT
+    );
+    dbDedupMs = Date.now() - dedupStart;
+    if (dbDuplicate) {
+      wasDuplicateInDb = true;
+      return dbDuplicate;
+    }
+    const dbInsertStart = Date.now();
+    const inserted = await insertBookingWithRetry(verifiedPayload);
+    dbInsertMs = Date.now() - dbInsertStart;
+    return inserted;
+  })();
+
+  registerInFlightBooking(dedupKeys, resolveOrInsertPromise);
+
+  let savedBooking: BookingRecord;
   try {
-    savedBooking = await createPromise;
+    savedBooking = await resolveOrInsertPromise;
     cacheCompletedBooking(idempotencyKey, fingerprintKey, savedBooking);
   } catch (error) {
     const message =
@@ -221,12 +245,23 @@ export async function POST(request: NextRequest) {
     clearInFlightBooking(dedupKeys);
   }
 
+  if (wasDuplicateInDb) {
+    return duplicateBookingResponse(
+      savedBooking,
+      `db_dedup;dur=${dbDedupMs}, total;dur=${Date.now() - reqStartedAt}`
+    );
+  }
+
   let telegramNotified = false;
+  let telegramMs = 0;
+  const tgStart = Date.now();
   try {
     const adminUrl = resolveAdminUrl(request);
     const tgResult = await sendTelegramBookingAlert(savedBooking, adminUrl);
     telegramNotified = tgResult.notified;
+    telegramMs = tgResult.durationMs;
   } catch (error) {
+    telegramMs = Date.now() - tgStart;
     console.error(
       "[bookings] Unexpected error dispatching Telegram alert:",
       error instanceof Error ? error.message : "unknown"
@@ -234,12 +269,18 @@ export async function POST(request: NextRequest) {
     telegramNotified = false;
   }
 
+  const totalMs = Date.now() - reqStartedAt;
   return NextResponse.json(
     {
       booking_code: savedBooking.booking_code,
       booking: savedBooking,
       telegram_notified: telegramNotified,
     },
-    { status: 201 }
+    {
+      status: 201,
+      headers: {
+        "Server-Timing": `db_dedup;dur=${dbDedupMs}, db_insert;dur=${dbInsertMs}, telegram;dur=${telegramMs}, total;dur=${totalMs}`,
+      },
+    }
   );
 }

@@ -1,4 +1,5 @@
-import type { BookingRecord } from "@/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BookingFormPayload, BookingRecord } from "@/types";
 
 interface CompletedBookingEntry {
   booking: BookingRecord;
@@ -107,4 +108,72 @@ export function cacheCompletedBooking(
     booking,
     expiresAt: now + FINGERPRINT_TTL_MS,
   });
+}
+
+function normalizeTimeComparable(value: string): string {
+  const trimmed = value.trim();
+  const hasOffset = /(Z|[+-]\d{2}(?::?\d{2})?)$/i.test(trimmed);
+  const candidate = hasOffset
+    ? trimmed
+    : trimmed.replace(" ", "T") + "+07:00";
+  const ms = Date.parse(candidate);
+  return Number.isFinite(ms) ? String(ms) : trimmed;
+}
+
+/**
+ * Fallback cross-instance deduplication query against Supabase `demo_bookings`
+ * when warm RAM cache misses (e.g., concurrent requests across separate serverless instances).
+ */
+export async function findRecentDuplicateInDb(
+  supabase: SupabaseClient,
+  payload: BookingFormPayload,
+  selectColumns: string,
+  windowMs: number = 15_000
+): Promise<BookingRecord | null> {
+  try {
+    const cutoffIso = new Date(Date.now() - windowMs).toISOString();
+    const { data, error } = await supabase
+      .from("demo_bookings")
+      .select(selectColumns)
+      .eq("phone", payload.phone)
+      .gte("created_at", cutoffIso)
+      .order("created_at", { ascending: false })
+      .limit(8);
+
+    if (error || !Array.isArray(data)) {
+      return null;
+    }
+
+    const expectedFp = buildBookingFingerprint(
+      payload.phone,
+      normalizeTimeComparable(payload.booking_time),
+      payload.customer_name,
+      payload.guest_count,
+      payload.note
+    );
+
+    const rows = data as unknown as BookingRecord[];
+    for (const row of rows) {
+      if (!row || typeof row !== "object") {
+        continue;
+      }
+      const createdMs = Date.parse(String(row.created_at ?? ""));
+      if (Number.isFinite(createdMs) && Date.now() - createdMs > windowMs) {
+        continue;
+      }
+      const rowFp = buildBookingFingerprint(
+        String(row.phone ?? ""),
+        normalizeTimeComparable(String(row.booking_time ?? "")),
+        String(row.customer_name ?? ""),
+        Number(row.guest_count ?? 0),
+        String(row.note ?? "")
+      );
+      if (rowFp === expectedFp) {
+        return row;
+      }
+    }
+  } catch {
+    // Never block legitimate booking insertion if dedup lookup encounters transient errors.
+  }
+  return null;
 }

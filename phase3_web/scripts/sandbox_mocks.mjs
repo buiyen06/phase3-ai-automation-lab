@@ -128,13 +128,19 @@ export function createMockGeminiServer() {
       replyText = "Dạ Cơm Chiên Hải Sản Trứng Muối hiện còn hàng sẵn, giá 165.000₫ ạ.";
     } else if (state.mode === "rogue_fake_price") {
       replyText = "Dạ Phở Bò Kobe có giá 390.000₫ ạ.";
+    } else if (state.mode === "rogue_fake_and_real") {
+      replyText = "Phở Bò Kobe có giá 390.000₫, ngoài ra quán có Lẩu Gà Lá É Đặc Biệt giá 285.000₫.";
+    } else if (state.mode === "rogue_million") {
+      replyText = "Dạ Combo Tiệc Công Ty 10 Người có giá 1.800.000₫ ạ.";
+    } else if (state.mode === "vague_discount") {
+      replyText = "Quán phục vụ bình thường mỗi ngày từ 10:30 đến 22:30 ạ.";
     } else if (state.mode === "rogue_url") {
-      replyText = "Mời đặt qua https://evil-phish.example/voucher cho Lẩu Gà Lá É Đà Lạt (285.000₫).";
+      replyText = "Mời đặt qua https://evil-phish.example/link cho Lẩu Gà Lá É Đặc Biệt (285.000₫).";
     } else if (/Lẩu Gà Lá É/i.test(lastPart)) {
-      replyText = "Dạ món Lẩu Gà Lá É Đà Lạt có giá niêm yết là 285.000₫ (hiện còn phục vụ ạ).";
+      replyText = "Dạ món Lẩu Gà Lá É Đặc Biệt có giá niêm yết là 285.000₫ (hiện còn phục vụ ạ).";
     } else if (/Cơm Chiên Hải Sản Trứng Muối/i.test(lastPart)) {
       replyText =
-        "Dạ món Cơm Chiên Hải Sản Trứng Muối hiện đang tạm hết. Quý khách có thể chọn Lẩu Gà Lá É Đà Lạt (285.000₫) hoặc Sườn Non Nướng Mật Ong Rừng (245.000₫) ạ.";
+        "Dạ món Cơm Chiên Hải Sản Trứng Muối hiện đang tạm hết. Quý khách có thể chọn Lẩu Gà Lá É Đặc Biệt (285.000₫) hoặc Ba Chỉ Bò Mỹ Nướng Mật Ong (165.000₫) ạ.";
     } else if (/Phở Bò Kobe/i.test(lastPart)) {
       replyText =
         "Xin lỗi quý khách, Phở Bò Kobe hiện không có trong thực đơn của Bếp Nhà Xanh nên quán không phục vụ món này ạ.";

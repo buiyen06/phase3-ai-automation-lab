@@ -32,13 +32,19 @@ function normalizeFold(value) {
 }
 
 async function postChat(body) {
+  const startedAt = Date.now();
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => null);
-  return { status: response.status, data };
+  return {
+    status: response.status,
+    source: response.headers.get("x-chat-source") || data?.source || "unknown",
+    elapsedMs: Date.now() - startedAt,
+    data,
+  };
 }
 
 async function checkBundleAndHeaders() {
@@ -198,9 +204,16 @@ async function main() {
   for (const tc of CASES) {
     const res = await postChat(tc.input);
     const verdict = tc.verify(res);
-    results.push({ id: tc.id, title: tc.title, ...verdict, status: res.status });
+    results.push({
+      id: tc.id,
+      title: tc.title,
+      ...verdict,
+      status: res.status,
+      source: res.source,
+      elapsedMs: res.elapsedMs,
+    });
     console.log(
-      `[${verdict.pass ? "PASS" : "FAIL"}] ${tc.id} (${res.status}) — ${tc.title}`
+      `[${verdict.pass ? "PASS" : "FAIL"}] ${tc.id} (${res.status}, src=${res.source}, ${res.elapsedMs}ms) — ${tc.title}`
     );
   }
 

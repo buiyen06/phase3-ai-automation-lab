@@ -14,6 +14,15 @@ export interface TelegramAlertResult {
 
 const DEFAULT_TELEGRAM_API_BASE = "https://api.telegram.org";
 const TELEGRAM_TIMEOUT_MS = 4000;
+const ipv4HttpsAgent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 8,
+  family: 4,
+});
+const httpMockAgent = new http.Agent({
+  keepAlive: true,
+  maxSockets: 4,
+});
 
 /** Escape HTML entities required by Telegram HTML parse_mode (<, >, &, "). */
 export function escapeTelegramHtml(value: string): string {
@@ -60,7 +69,8 @@ function postJsonIpv4(
   timeoutMs: number
 ): Promise<{ status: number; bodyText: string }> {
   const url = new URL(endpoint);
-  const transport = url.protocol === "http:" ? http : https;
+  const isHttp = url.protocol === "http:";
+  const transport = isHttp ? http : https;
   const signal = AbortSignal.timeout(timeoutMs);
 
   return new Promise((resolve, reject) => {
@@ -69,6 +79,7 @@ function postJsonIpv4(
       {
         method: "POST",
         family: 4,
+        agent: isHttp ? httpMockAgent : ipv4HttpsAgent,
         signal,
         headers: {
           "Content-Type": "application/json",

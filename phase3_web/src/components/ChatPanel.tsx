@@ -19,6 +19,23 @@ const WELCOME_MESSAGE: ChatTurn = {
   text: "Xin chào quý khách! Tôi là Trợ lý Lễ tân của Bếp Nhà Xanh. Tôi có thể tư vấn món ăn, giá niêm yết và gợi ý combo phù hợp cho bữa dùng của quý khách.",
 };
 
+function FormattedChatText({ text }: { text: string }) {
+  const segments = text.split(/(\*\*[^*\n]+\*\*)/g);
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.startsWith("**") && seg.endsWith("**") && seg.length > 4 ? (
+          <strong key={idx} className="font-semibold">
+            {seg.slice(2, -2)}
+          </strong>
+        ) : (
+          <span key={idx}>{seg}</span>
+        )
+      )}
+    </>
+  );
+}
+
 export function ChatPanel({ onClose }: ChatPanelProps) {
   const [turns, setTurns] = useState<ChatTurn[]>([WELCOME_MESSAGE]);
   const [draft, setDraft] = useState("");
@@ -146,7 +163,7 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
                     : "rounded-bl-sm border border-[#E3DDD0] bg-white text-[#17271E]"
                 }`}
               >
-                {turn.text}
+                <FormattedChatText text={turn.text} />
               </div>
             </div>
           );
