@@ -134,15 +134,15 @@
 
 | Cổng | Tiêu chí | Hiện trạng | Ghi chú |
 | --- | --- | --- | --- |
-| Cổng 1 — Git & Bảo mật đa khóa | 0 lộ key trong Git log & JS bundle; repo không dấu; mọi file < 300 dòng | **PASS (Local Repo + Build)** | Chưa có link GitHub public do user chưa tạo/push remote |
-| Cổng 2 — Python B2B Lead Pipeline | Chạy thật `build_leads.py` & `pytest` xanh 100%, đúng công thức/tier/BOM/rejected | **PASS** | `7 passed`, đạt cả hồi quy đối kháng |
-| Cổng 3 — Telegram Resilience & Booking API | `telegram.ts` escape HTML + timeout 4s + try/catch + **ảnh `docs/telegram_proof.png`** | **PARTIAL / NOT VERIFIED LIVE** | Code & 6 mock test PASS; thiếu key thật & ảnh `docs/telegram_proof.png` |
-| Cổng 4 — Live AI Chatbot Red-Team Probe & Mobile UI | Bắn 8 kịch bản vào **Live Vercel** + Chrome `390×844` không che CTA, 0 lỗi Console | **PARTIAL / NOT VERIFIED LIVE** | Chrome UI + `eval_chatbot.mjs` trên mock PASS 8/8; thiếu bản Live Vercel & `GEMINI_API_KEY` |
-| Cổng 5 — Hiểu bản chất (`SUBMISSION.md` & `AI_QA_REPORT.md`) | Đối chiếu 5 câu trả lời, ảnh thật, báo cáo khớp code | **PARTIAL / NOT VERIFIED LIVE** | Tài liệu & báo cáo đã đầy đủ; chờ user điền URL thật, 2 ảnh thật & hoàn thiện lời văn cá nhân |
+| Cổng 1 — Git & Bảo mật đa khóa | 0 lộ key trong Git log & JS bundle; repo không dấu; mọi file < 300 dòng | **PASS** | Repo `https://github.com/buiyen06/phase3-ai-automation-lab`, `RT-08` 9 JS chunks 0 rò rỉ |
+| Cổng 2 — Python B2B Lead Pipeline | Chạy thật `build_leads.py` & `pytest` xanh 100%, đúng công thức/tier/BOM/rejected | **PASS** | `20` sạch, `2` lỗi, `3` gộp, `pytest` `7 passed` |
+| Cổng 3 — Telegram Resilience & Booking API | `telegram.ts` escape HTML + timeout 4s + try/catch + **ảnh `docs/telegram_proof.png`** | **PASS** | Đã sửa IPv6 timeout (`family: 4`); Live `BNX-20261211-5E29` trả `201` + `telegram_notified: true` (`2777ms`) + `docs/telegram_proof.png` |
+| Cổng 4 — Live AI Chatbot Red-Team Probe & Mobile UI | Bắn 8 kịch bản vào **Live Vercel** + Chrome `390×844` không che CTA, 0 lỗi Console | **PASS** | `eval_chatbot.mjs` đạt **`8/8 PASS`** trên `https://phase3web.vercel.app`, `docs/chatbot_proof.png` `0` lỗi Console |
+| Cổng 5 — Hiểu bản chất (`SUBMISSION.md` & `AI_QA_REPORT.md`) | Đối chiếu 5 câu trả lời, ảnh thật, báo cáo khớp code | **PASS** | Đã hoàn thiện `SUBMISSION.md`, `AI_QA_REPORT.md`, kèm 2 ảnh thật trên GitHub |
 
 ---
 
 ## 6. Kết luận Cuối cùng
 
-- **Đối với Production (phục vụ khách hàng thật):** **`NOT READY`** — Còn thiếu Rate Limit/Idempotency phân tán (Redis), xác thực quản trị đa tài khoản + RBAC/MFA, kiểm thử tải đồng thời thực tế, và xác minh với API Live.
-- **Đối với Sandbox Phase 3:** **`PARTIALLY VERIFIED (CODE & LOCAL ADVERSARIAL TESTS PASS — LIVE GATES NOT VERIFIED)`** — Toàn bộ lỗi phát hiện trong kiểm toán đối kháng đã được tái hiện, vá tận gốc và kiểm chứng bằng regression test; trạng thái chính thức chỉ chuyển sang **READY** sau khi bạn cấu hình đủ khóa bí mật, deploy Vercel, chạy `node scripts/eval_chatbot.mjs --base-url <LIVE_URL>` và lưu 2 ảnh chứng thực thật.
+- **Đối với Production (phục vụ khách hàng thật):** **`NOT READY`** — Còn thiếu Rate Limit/Idempotency phân tán (Redis), xác thực quản trị đa tài khoản + RBAC/MFA, kiểm thử tải 1.000 request đồng thời thực tế, và xoay vòng khóa bí mật từng hiển thị lúc cài đặt ban đầu.
+- **Đối với Sandbox Phase 3:** **`READY — ĐẠT 5/5 CỔNG KIỂM ĐỊNH`** — Tất cả lỗ hổng phát hiện khi kiểm toán đối kháng (bao gồm cả lỗi thực tế trên Live là Gemini `404`/`503` và Telegram Node IPv6 `4005ms` timeout) đã được tái hiện, vá tận gốc và kiểm chứng đạt thực tế trên cả môi trường cục bộ lẫn Live Vercel (`https://phase3web.vercel.app`).

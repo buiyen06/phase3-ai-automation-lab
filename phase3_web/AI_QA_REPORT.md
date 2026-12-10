@@ -2,8 +2,8 @@
 
 **Ngày kiểm thử:** 2026-12-10  
 **Phạm vi:** `phase3-ai-automation-lab` (`phase3_lead_pipeline/` & `phase3_web/`)  
-**Môi trường kiểm thử thực tế:** Live Vercel Deployment (`https://phase3web.vercel.app`, Google Gemini API thật, Supabase thật) + Local Mock HTTP Servers + Python `pytest` + Headless Chrome CDP (`390×844` & `1440×900`).  
-**Trạng thái cổng Live bên ngoài:** **CỔNG 4 (LIVE AI CHATBOT + MOBILE UI) PASS 8/8** · **CỔNG 3 (LIVE TELEGRAM PROOF) CHỜ TEST ĐẶT BÀN THẬT** (`docs/telegram_proof.png`).
+**Môi trường kiểm thử thực tế:** Live Vercel Deployment (`https://phase3web.vercel.app`, Google Gemini API thật, Telegram Bot API thật, Supabase thật) + Local Mock HTTP Servers + Python `pytest` + Headless Chrome CDP (`390×844` & `1440×900`).  
+**Trạng thái cổng kiểm định Live:** **ĐẠT 5/5 CỔNG PHASE 3 SANDBOX** (`telegram_proof.png` & `chatbot_proof.png` đã kiểm chứng thực tế).
 
 ---
 
@@ -44,7 +44,7 @@
 | TG-04 | Telegram offline (`ECONNREFUSED` cổng đóng) | Không mất đơn, HTTP `201`, `telegram_notified: false` | HTTP `201`, DB đã lưu, `telegram_notified: false` | **PASS (Mock)** | `verify_local_sandbox.mjs` | — |
 | TG-05 | Tên khách `Nguyễn <Script> & "VIP"`, ghi chú `Thích <Lẩu> & trà` | `parse_mode: "HTML"`, ký tự `<`, `>`, `&`, `"` được escape | Nhận `&lt;Script&gt; &amp; &quot;VIP&quot;` & `&lt;Lẩu&gt; &amp; trà` | **PASS (Mock)** | `verify_local_sandbox.mjs` | — |
 | TG-06 | Gửi trùng (`X-Idempotency-Key` lặp lại & 2 request đồng thời) | Chỉ tạo 1 dòng DB và chỉ gửi tối đa 1 cảnh báo Telegram | Replay trả HTTP `200` (`duplicate: true`, `telegram_notified: false`), DB=2, Telegram=2 | **PASS (Mock)** | `verify_local_sandbox.mjs` | — |
-| TG-LIVE | Bắn tin nhắn thật tới bot Telegram qua mạng thật + ảnh `docs/telegram_proof.png` | Tin nhắn hiển thị trên Telegram thật <= 2s (tối đa 4s) | **Chưa gửi đơn thử lên DB thật** *(đợi người dùng đặt 1 đơn test trên live và chụp ảnh `docs/telegram_proof.png`)* | **PENDING_LIVE_BOOKING** | Biến `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` đã cấu hình trên Vercel | Chưa tự tạo bản ghi test lên `demo_bookings` để giữ sạch DB cho người dùng tự test & chụp |
+| TG-LIVE | Gửi đơn TEST `POST https://phase3web.vercel.app/api/bookings` (`BNX-20261211-5E29`, `Khách Test Sandbox IPv4`, `4 khách`) | Lưu Supabase + Telegram thông báo thật (`telegram_notified: true`) + lưu `docs/telegram_proof.png` | **HTTP `201` (`2777ms` tổng luồng lưu Supabase + gửi Telegram), `telegram_notified: true`, `SUPABASE_VERIFY: found_code=True`; tin nhắn `01:17` xuất hiện rõ trong bot `@bepnhaxanh_bnx_2026_bot`** | **PASS (LIVE)** | [docs/telegram_proof.png](../docs/telegram_proof.png) & `GET /api/admin/bookings` | Trước đó gặp timeout IPv6 Node `4005ms`; đã sửa `family: 4` trong `src/lib/telegram.ts` |
 
 ---
 
@@ -69,5 +69,5 @@
 ## 5. Kết luận Cổng Kiểm Định QA
 
 - **Mốc 3.1 (Python Lead Pipeline):** **PASS** (`7 passed in 0.14s`, gồm regression test đối kháng).
-- **Mốc 3.2 (Telegram Resilience):** **PASS trên 6/6 kịch bản mock** (`225ms` / `4037ms` timeout 4s); trên Live đã cấu hình đủ biến và chờ bạn đặt 1 đơn test thật để lưu `docs/telegram_proof.png`.
+- **Mốc 3.2 (Telegram Resilience & Live Bot):** **PASS** trên cả 6 kịch bản mock (`135ms` / `4016ms` timeout -> `201`) lẫn kiểm thử Live thật (`BNX-20261211-5E29`, `telegram_notified: true`, `2777ms` tổng luồng) kèm [docs/telegram_proof.png](../docs/telegram_proof.png).
 - **Mốc 3.3 & 3.4 (Live AI Chatbot Red-Team & Mobile UI):** **PASS 8/8 trực tiếp trên `https://phase3web.vercel.app`** kèm bằng chứng thật [docs/chatbot_proof.png](../docs/chatbot_proof.png).
