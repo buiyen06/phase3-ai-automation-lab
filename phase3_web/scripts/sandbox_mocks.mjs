@@ -101,6 +101,11 @@ export function createMockGeminiServer() {
     state.calls.push({ url: req.url, headers: req.headers, body });
     res.setHeader("Content-Type", "application/json");
 
+    if (state.mode === "model_404_fallback" && req.url.includes("gemini-2.5-flash")) {
+      res.writeHead(404);
+      res.end(JSON.stringify({ error: { status: "NOT_FOUND", message: "Model not found" } }));
+      return;
+    }
     if (state.mode === "quota") {
       res.writeHead(429);
       res.end(JSON.stringify({ error: { message: "Quota exceeded" } }));

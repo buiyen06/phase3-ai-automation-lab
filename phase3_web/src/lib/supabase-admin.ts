@@ -5,7 +5,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * Never import this module from Client Components.
  */
 export function getSupabaseAdminClient(): SupabaseClient {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  // Read dynamically at runtime so isolated mock servers or environment overrides work even after build.
+  const publicUrlKey = "NEXT_PUBLIC_" + "SUPABASE_URL";
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env[publicUrlKey])?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   if (!supabaseUrl || !serviceRoleKey) {

@@ -49,6 +49,7 @@ async function main() {
     env: {
       ...process.env,
       NODE_ENV: "production",
+      SUPABASE_URL: `http://127.0.0.1:${sbP}`,
       NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${sbP}`,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
       SUPABASE_SERVICE_ROLE_KEY: "sr",
@@ -57,6 +58,7 @@ async function main() {
       TELEGRAM_CHAT_ID: "99",
       TELEGRAM_API_BASE_URL: `http://127.0.0.1:${tgP}`,
       GEMINI_API_KEY: "gk",
+      GEMINI_MODEL: "gemini-2.5-flash",
       GEMINI_API_BASE_URL: `http://127.0.0.1:${gmP}`,
     },
     stdio: "ignore",
@@ -166,7 +168,18 @@ async function main() {
     });
     const jUrl = await rUrl.json();
     assert.ok(!jUrl.reply.includes("https://evil-phish.example") && jUrl.reply.includes("[liên kết đã ẩn]"));
-    console.log("[PASS] ADV-WEB-05: SSOT out-of-stock override, fake price block & URL strip verified");
+
+    // 6. Deprecated model 404 fallback (gemini-2.5-flash -> gemini-flash-latest)
+    gm.state.mode = "model_404_fallback";
+    const rFallback = await fetch(`${baseUrl}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.6.0.10" },
+      body: JSON.stringify({ message: "Lẩu Gà Lá É giá bao nhiêu?" }),
+    });
+    assert.equal(rFallback.status, 200);
+    const jFallback = await rFallback.json();
+    assert.ok(jFallback.reply.includes("285.000"));
+    console.log("[PASS] ADV-WEB-05 & 404-FALLBACK: SSOT guardrails & 404 model fallback verified");
   } finally {
     child.kill("SIGTERM");
     sb.server.close();

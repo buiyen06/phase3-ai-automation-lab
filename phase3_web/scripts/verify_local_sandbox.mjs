@@ -64,6 +64,7 @@ async function main() {
 
   const baseUrl = `http://127.0.0.1:${appPort}`;
   const baseEnv = {
+    SUPABASE_URL: `http://127.0.0.1:${sbPort}`,
     NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${sbPort}`,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "sandbox-anon-mock",
     SUPABASE_SERVICE_ROLE_KEY: "sandbox-service-role-mock",

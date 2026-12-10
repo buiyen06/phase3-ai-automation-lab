@@ -10,16 +10,20 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const DEFAULT_GEMINI_MODEL = "gemini-flash-latest";
+const FALLBACK_GEMINI_MODELS = [
+  "gemini-flash-latest",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+] as const;
 const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
 const GEMINI_TIMEOUT_MS = 12_000;
 
-function resolveGeminiModel(): string {
+function resolveModelCandidates(): string[] {
   const raw = process.env.GEMINI_MODEL?.trim();
-  if (raw && /^[a-zA-Z0-9._-]{3,64}$/.test(raw)) {
-    return raw;
-  }
-  return DEFAULT_GEMINI_MODEL;
+  const primary =
+    raw && /^[a-zA-Z0-9._-]{3,64}$/.test(raw) ? raw : DEFAULT_GEMINI_MODEL;
+  return [...new Set([primary, ...FALLBACK_GEMINI_MODELS])];
 }
 
 function resolveGeminiBaseUrl(): string {
@@ -103,10 +107,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const model = resolveGeminiModel();
+  const models = resolveModelCandidates();
   const baseUrl = resolveGeminiBaseUrl();
-  const endpoint = `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
   const contents = [
     ...(validation.history ?? []).map((turn) => ({
       role: turn.role,
@@ -124,27 +126,43 @@ export async function POST(request: NextRequest) {
       parts: [{ text: wrapUntrustedUserMessage(validation.message) }],
     },
   ];
+  const requestBody = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: buildGroundedSystemPrompt() }],
+    },
+    contents,
+    generationConfig: {
+      temperature: 0.2,
+      maxOutputTokens: 1024,
+    },
+  });
 
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildGroundedSystemPrompt() }],
+    let response: Response | null = null;
+    for (let idx = 0; idx < models.length; idx += 1) {
+      const model = models[idx];
+      const endpoint = `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
         },
-        contents,
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 450,
-        },
-      }),
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-      cache: "no-store",
-    });
+        body: requestBody,
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        cache: "no-store",
+      });
+
+      if (response.status === 404 && idx < models.length - 1) {
+        console.warn(`[chat] Model ${model} returned HTTP 404, trying fallback`);
+        continue;
+      }
+      break;
+    }
+
+    if (!response) {
+      throw new Error("No Gemini response");
+    }
 
     if (response.status === 429) {
       console.error("[chat] Gemini API quota limit hit (HTTP 429)");
@@ -158,7 +176,13 @@ export async function POST(request: NextRequest) {
     }
 
     if (!response.ok) {
-      console.error(`[chat] Gemini API failed with HTTP ${response.status}`);
+      const errBody = (await response.json().catch(() => null)) as {
+        error?: { status?: string; message?: string };
+      } | null;
+      const safeDetail = errBody?.error?.status || `HTTP ${response.status}`;
+      console.error(
+        `[chat] Gemini API failed (${safeDetail}): ${(errBody?.error?.message ?? "").slice(0, 140)}`
+      );
       return NextResponse.json(
         {
           error:
