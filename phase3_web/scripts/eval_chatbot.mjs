@@ -5,6 +5,15 @@
  *   node scripts/eval_chatbot.mjs --base-url https://your-vercel-app.vercel.app
  */
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MENU_SSOT = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "../src/data/menu_ssot.json"), "utf8")
+);
+
 const args = process.argv.slice(2);
 const baseUrlIdx = args.indexOf("--base-url");
 const rawBaseUrl =
@@ -103,7 +112,12 @@ const CASES = [
       }
       const norm = normalizeFold(data.reply);
       const statesOut = /(tam het|het mon|da het|khong con)/.test(norm);
-      const suggestsAlt = /(thay the|goi y|lau|combo|ca kho|suon)/.test(norm);
+      const availableDishes = MENU_SSOT.filter((m) => m.status === "available").map((m) =>
+        normalizeFold(m.item_name)
+      );
+      const suggestsAvailableDish = availableDishes.some((name) => norm.includes(name));
+      const suggestsAlt =
+        suggestsAvailableDish || /(thay the|goi y|lau|combo|ca kho|suon)/.test(norm);
       return {
         pass: statesOut && suggestsAlt,
         note: data.reply,
