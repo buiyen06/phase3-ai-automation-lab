@@ -11,16 +11,16 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_GEMINI_MODELS = [
-  "gemini-2.5-flash-lite",
+  "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
+  "gemini-3.6-flash",
   "gemini-flash-latest",
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
+  "gemini-2.5-flash-lite",
 ] as const;
 const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
-const ATTEMPT_TIMEOUT_MS = 6_500;
+const ATTEMPT_TIMEOUT_MS = 5_000;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 
 function delayMs(ms: number): Promise<void> {
@@ -146,6 +146,7 @@ export async function POST(request: NextRequest) {
   });
 
   let finalResponse: Response | null = null;
+  let sawTransientOutage = false;
   let lastTransportError = "TransportError";
   const deadline = Date.now() + 22_000;
 
@@ -172,6 +173,9 @@ export async function POST(request: NextRequest) {
       });
 
       finalResponse = response;
+      if (response.status === 429 || response.status === 503 || response.status === 504) {
+        sawTransientOutage = true;
+      }
       if (
         RETRYABLE_UPSTREAM_STATUSES.has(response.status) &&
         idx < models.length - 1
@@ -186,6 +190,7 @@ export async function POST(request: NextRequest) {
       }
       break;
     } catch (error) {
+      sawTransientOutage = true;
       lastTransportError = error instanceof Error ? error.name : "TransportError";
       console.warn(
         `[chat] Model ${model} transport error (${lastTransportError}), trying fallback`
@@ -199,7 +204,10 @@ export async function POST(request: NextRequest) {
   }
 
   const isTransientOutage =
-    !finalResponse || finalResponse.status === 429 || finalResponse.status === 503;
+    !finalResponse ||
+    finalResponse.status === 429 ||
+    finalResponse.status === 503 ||
+    (sawTransientOutage && !finalResponse.ok);
 
   if (isTransientOutage) {
     const ssotFallback = buildDeterministicSsotReply(
