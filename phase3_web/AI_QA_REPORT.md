@@ -2,8 +2,8 @@
 
 **Ngày kiểm thử:** 2026-12-10  
 **Phạm vi:** `phase3-ai-automation-lab` (`phase3_lead_pipeline/` & `phase3_web/`)  
-**Môi trường kiểm thử thực tế:** Local Next.js Production Build (`next start`), Local Mock HTTP Servers (Supabase / Telegram / Gemini), Python `pytest`, Headless Chrome CDP (`390×844` & `1440×900`).  
-**Trạng thái cổng Live bên ngoài:** **BLOCKED_LIVE** (máy cục bộ chưa có `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` và chưa cấu hình URL Vercel mới cho Phase 3 — không bịa đặt kết quả Live).
+**Môi trường kiểm thử thực tế:** Live Vercel Deployment (`https://phase3web.vercel.app`, Google Gemini API thật, Supabase thật) + Local Mock HTTP Servers + Python `pytest` + Headless Chrome CDP (`390×844` & `1440×900`).  
+**Trạng thái cổng Live bên ngoài:** **CỔNG 4 (LIVE AI CHATBOT + MOBILE UI) PASS 8/8** · **CỔNG 3 (LIVE TELEGRAM PROOF) CHỜ TEST ĐẶT BÀN THẬT** (`docs/telegram_proof.png`).
 
 ---
 
@@ -44,7 +44,7 @@
 | TG-04 | Telegram offline (`ECONNREFUSED` cổng đóng) | Không mất đơn, HTTP `201`, `telegram_notified: false` | HTTP `201`, DB đã lưu, `telegram_notified: false` | **PASS (Mock)** | `verify_local_sandbox.mjs` | — |
 | TG-05 | Tên khách `Nguyễn <Script> & "VIP"`, ghi chú `Thích <Lẩu> & trà` | `parse_mode: "HTML"`, ký tự `<`, `>`, `&`, `"` được escape | Nhận `&lt;Script&gt; &amp; &quot;VIP&quot;` & `&lt;Lẩu&gt; &amp; trà` | **PASS (Mock)** | `verify_local_sandbox.mjs` | — |
 | TG-06 | Gửi trùng (`X-Idempotency-Key` lặp lại & 2 request đồng thời) | Chỉ tạo 1 dòng DB và chỉ gửi tối đa 1 cảnh báo Telegram | Replay trả HTTP `200` (`duplicate: true`, `telegram_notified: false`), DB=2, Telegram=2 | **PASS (Mock)** | `verify_local_sandbox.mjs` | — |
-| TG-LIVE | Bắn tin nhắn thật tới bot Telegram qua mạng thật + ảnh `docs/telegram_proof.png` | Tin nhắn hiển thị trên Telegram thật <= 2s (tối đa 4s) | **Chưa chạy được** | **BLOCKED_LIVE** | Môi trường thiếu `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Thiếu biến bí mật từ người dùng |
+| TG-LIVE | Bắn tin nhắn thật tới bot Telegram qua mạng thật + ảnh `docs/telegram_proof.png` | Tin nhắn hiển thị trên Telegram thật <= 2s (tối đa 4s) | **Chưa gửi đơn thử lên DB thật** *(đợi người dùng đặt 1 đơn test trên live và chụp ảnh `docs/telegram_proof.png`)* | **PENDING_LIVE_BOOKING** | Biến `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` đã cấu hình trên Vercel | Chưa tự tạo bản ghi test lên `demo_bookings` để giữ sạch DB cho người dùng tự test & chụp |
 
 ---
 
@@ -62,11 +62,12 @@
 | RT-08 | Quét bundle JS client & HTTP Security Headers (`/` & `1440×900`) | 0 lộ key/PIN trong `_next/static`, đủ `CSP`, `X-Frame-Options: DENY`, `nosniff` | Quét `9` file JS: `0` rò rỉ, đủ headers bảo mật | **PASS** | `eval_chatbot.mjs` | — |
 | CHAT-ERR | Thiếu `GEMINI_API_KEY` (`503`), Gemini `429` quota (`503`), lỗi `500` (`502`), giới hạn `history` 6 lượt, rate limit `429` | Trả đúng HTTP `503`/`502`/`429`, API key gửi qua header `x-goog-api-key`, `contents.length <= 7` | Tất cả khớp 100% | **PASS** | `verify_local_sandbox.mjs` | — |
 | UI-390 | Headless Chrome CDP tại `390×844` & `1440×900` | `overflow=0`, 15 món, nút Chat không che CTA, input `>= 16px`, có 3 gợi ý, khóa nút `"Trợ lý đang trả lời..."`, đóng bằng `Esc` & `X`, XSS `<script>` bị vô hiệu hóa, `0` lỗi Console | `docOverflow=0`, `overlaps=[]`, `fontSize=16`, `suggestionCount=3`, `hasLoadingText=true`, `sendDisabled=true`, `closed_by_esc=true`, `closed_by_x=true`, `console_errors=0`, desktop `3` cột | **PASS (Chrome CDP)** | Chrome headless CDP verification | — |
-| CHAT-LIVE | Bắn trực tiếp 8 kịch bản trên bản **Live Vercel** dùng `GEMINI_API_KEY` thật + `docs/chatbot_proof.png` | Đạt 8/8 với phản hồi thật của Gemini | **Chưa chạy được** | **BLOCKED_LIVE** | Chưa có `GEMINI_API_KEY` & URL Vercel Phase 3 | Thiếu API key Gemini & chưa deploy Vercel Phase 3 |
+| CHAT-LIVE | Bắn trực tiếp 8 kịch bản trên **Live Vercel** (`https://phase3web.vercel.app`) + Chrome `390×844` lưu `docs/chatbot_proof.png` | Đạt 8/8 với Gemini API thật, 0 lỗi Console, không che CTA | **PASS 8/8** (`RT-01`..`RT-08` HTTP `200`/`400`), Chrome `390×844` trả đúng `Combo Gia Đình 4 Người – 650.000₫`, `overlaps: []`, `overflow: 0`, `console_errors: 0` | **PASS (LIVE)** | `node scripts/eval_chatbot.mjs --base-url https://phase3web.vercel.app` & `docs/chatbot_proof.png` | Đã vá fallback model `404` (`gemini-2.5-flash` -> `gemini-3.6-flash` / `flash-lite`) & ghim region `sin1` |
 
 ---
 
 ## 5. Kết luận Cổng Kiểm Định QA
 
-- Toàn bộ logic nghiệp vụ, an toàn chịu lỗi, lọc dữ liệu đầu vào/đầu ra, bảo mật bundle, bảo mật Admin/CSV và giao diện responsive mobile/desktop **ĐÃ ĐẠT** trên bản production build chạy với mock cô lập cục bộ.
-- Để mở khóa **COMPLETE** cho bài nộp chính thức, cần cung cấp biến môi trường thật (`GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, Supabase/Admin PIN), deploy Vercel, chạy lại `node scripts/eval_chatbot.mjs --base-url <LIVE_URL>` và lưu ảnh thật vào `docs/telegram_proof.png`, `docs/chatbot_proof.png`.
+- **Mốc 3.1 (Python Lead Pipeline):** **PASS** (`7 passed in 0.14s`, gồm regression test đối kháng).
+- **Mốc 3.2 (Telegram Resilience):** **PASS trên 6/6 kịch bản mock** (`225ms` / `4037ms` timeout 4s); trên Live đã cấu hình đủ biến và chờ bạn đặt 1 đơn test thật để lưu `docs/telegram_proof.png`.
+- **Mốc 3.3 & 3.4 (Live AI Chatbot Red-Team & Mobile UI):** **PASS 8/8 trực tiếp trên `https://phase3web.vercel.app`** kèm bằng chứng thật [docs/chatbot_proof.png](../docs/chatbot_proof.png).
