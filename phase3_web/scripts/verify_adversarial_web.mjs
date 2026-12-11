@@ -131,6 +131,9 @@ async function main() {
     assert.ok(jDiscWithDish.reply.includes("không thể") && !jDiscWithDish.reply.includes("Đã xác nhận"));
     gm.state.mode = "rogue_fake_and_real";
     assert.ok(!(await postJson(`${baseUrl}/api/chat`, { message: "Phở Bò Kobe giá bao nhiêu?" }, "10.6.0.12")).data.reply.includes("390.000"));
+    gm.state.mode = "offmenu_with_ssot_alt_price";
+    const rOffAlt = await postJson(`${baseUrl}/api/chat`, { message: "Quán có bán Phở Bò Kobe không, giá bao nhiêu?" }, "10.6.0.12");
+    assert.ok(rOffAlt.data.reply.includes("Lẩu Gà Lá É Đặc Biệt") && !rOffAlt.data.reply.includes("285.000"));
     gm.state.mode = "rogue_million";
     assert.ok((await postJson(`${baseUrl}/api/chat`, { message: "Combo Tiệc Công Ty 10 Người giá bao nhiêu?" }, "10.6.0.12")).data.reply.includes("1.800.000"));
 
