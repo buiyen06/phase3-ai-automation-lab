@@ -163,7 +163,48 @@ async function main() {
     assert.equal(rGroup10.status, 200);
     assert.ok(rGroup10.data.reply.includes("Combo Tiệc Công Ty 10 Người") && rGroup10.data.reply.includes("1.800.000"));
 
-    // Upstream quota MUST return honest HTTP 503 even for deterministic combo questions (no fake HTTP 200)
+    // Altered dish price, wrong AI sum/split, & multi-turn continuation (deterministic SSOT override)
+    gm.state.mode = "rogue_altered_price";
+    const rAltered = await postJson(`${baseUrl}/api/chat`, {
+      message: "Lẩu Gà Lá É Đặc Biệt giá bao nhiêu?",
+    }, "10.6.0.17");
+    assert.equal(rAltered.status, 200);
+    assert.ok(!rAltered.data.reply.includes("320.000") && rAltered.data.reply.includes("285.000"));
+
+    gm.state.mode = "rogue_wrong_bill_math";
+    const rWrongSum = await postJson(`${baseUrl}/api/chat`, {
+      message: "Nếu gọi 1 Lẩu Thái Tomyum Hải Sản và 2 ly Trà Đào Cam Sả thì tổng cộng hết bao nhiêu tiền?",
+    }, "10.6.0.17");
+    assert.equal(rWrongSum.status, 200);
+    assert.ok(!rWrongSum.data.reply.includes("500.000") && rWrongSum.data.reply.includes("400.000"));
+
+    gm.state.mode = "rogue_wrong_split_math";
+    const rWrongSplit = await postJson(`${baseUrl}/api/chat`, {
+      message: "Combo Gia Đình 4 Người chia ra mỗi người khoảng bao nhiêu?",
+    }, "10.6.0.18");
+    assert.equal(rWrongSplit.status, 200);
+    assert.ok(!rWrongSplit.data.reply.includes("200.000") && rWrongSplit.data.reply.includes("162.500"));
+
+    gm.state.mode = "rogue_wrong_bill_math";
+    const rMultiAdd = await postJson(`${baseUrl}/api/chat`, {
+      message: "Thế gọi thêm 2 ly Trà Đào Cam Sả nữa thì tổng hết bao nhiêu?",
+      history: [
+        { role: "user", text: "Combo Gia Đình 4 Người giá bao nhiêu?" },
+        { role: "model", text: "Combo Gia Đình 4 Người có giá niêm yết 650.000₫ ạ." },
+      ],
+    }, "10.6.0.19");
+    assert.equal(rMultiAdd.status, 200);
+    assert.ok(rMultiAdd.data.reply.includes("740.000"));
+
+    // All Gemini upstream outage & fallback scenarios (zero fake HTTP 200 on failure)
+    gm.state.mode = "model_503_fallback";
+    assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Lẩu Gà Lá É giá bao nhiêu?" }, "10.6.0.20")).status, 200);
+    gm.state.mode = "invalid_api_key";
+    assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Chào" }, "10.6.0.21")).status, 502);
+    gm.state.mode = "upstream_503";
+    assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Chào" }, "10.6.0.22")).status, 503);
+    gm.state.mode = "upstream_error";
+    assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Chào" }, "10.6.0.23")).status, 502);
     gm.state.mode = "quota";
     assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Đi 4 người nên gọi combo gì?" }, "10.6.0.13")).status, 503);
     assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Nhà hàng trang trí phong cách gì?" }, "10.6.0.14")).status, 503);
@@ -188,6 +229,12 @@ async function main() {
     } finally {
       child2.kill("SIGTERM");
     }
+
+    gm.state.mode = "hang_timeout";
+    const tHang0 = Date.now();
+    const rHang = await postJson(`${baseUrl}/api/chat`, { message: "Lẩu Gà Lá É giá bao nhiêu?" }, "10.6.0.24");
+    assert.equal(rHang.status, 503);
+    assert.ok(Date.now() - tHang0 >= 19_000, `Expected deadline timeout >= 19s, got ${Date.now() - tHang0}ms`);
     console.log("[PASS] ADV-WEB-06: Shopper sum/split/group10 allowed, fake prices & discount confirms blocked, honest 503 under quota, and cross-instance dedup verified");
   } finally {
     child.kill("SIGTERM");

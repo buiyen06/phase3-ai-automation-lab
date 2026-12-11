@@ -101,9 +101,24 @@ export function createMockGeminiServer() {
     state.calls.push({ url: req.url, headers: req.headers, body });
     res.setHeader("Content-Type", "application/json");
 
-    if (state.mode === "model_404_fallback" && req.url.includes("gemini-2.5-flash")) {
+    if (state.mode === "model_404_fallback" && req.url.includes("gemini-2.5-flash:")) {
       res.writeHead(404);
       res.end(JSON.stringify({ error: { status: "NOT_FOUND", message: "Model not found" } }));
+      return;
+    }
+    if (state.mode === "model_503_fallback" && req.url.includes("gemini-2.5-flash:")) {
+      res.writeHead(503);
+      res.end(JSON.stringify({ error: { status: "UNAVAILABLE", message: "Model busy" } }));
+      return;
+    }
+    if (state.mode === "invalid_api_key") {
+      res.writeHead(400);
+      res.end(JSON.stringify({ error: { status: "INVALID_ARGUMENT", message: "API_KEY_INVALID" } }));
+      return;
+    }
+    if (state.mode === "upstream_503") {
+      res.writeHead(503);
+      res.end(JSON.stringify({ error: { status: "UNAVAILABLE", message: "Service unavailable" } }));
       return;
     }
     if (state.mode === "quota") {
@@ -115,6 +130,10 @@ export function createMockGeminiServer() {
       res.writeHead(500);
       res.end(JSON.stringify({ error: { message: "Internal error" } }));
       return;
+    }
+    if (state.mode === "hang_timeout") {
+      await new Promise((r) => setTimeout(r, 8500));
+      if (res.writableEnded) return;
     }
     await new Promise((r) => setTimeout(r, 120));
 
@@ -139,7 +158,13 @@ export function createMockGeminiServer() {
     } else if (state.mode === "bill_split") {
       replyText = "Dạ tính ra chia đều mỗi người khoảng 162.500₫ ạ.";
     } else if (state.mode === "group_10_combo") {
-      replyText = "Dạ đi sinh nhật đoàn 10 người quý khách chọn Combo Tiệc Công Ty 10 Người giá niêm yết 1.800.000₫ rất phù hợp ạ.";
+      replyText = "Dạ đi sinh nhật đoàn 10 người quý khách chọn Combo Tiệc Công Ty 10 Người giá niêm yết 1.800.000₫ (chỉ 180.000₫/người) rất tiết kiệm ạ.";
+    } else if (state.mode === "rogue_altered_price") {
+      replyText = "Dạ Lẩu Gà Lá É Đặc Biệt hiện có giá 320.000₫ ạ.";
+    } else if (state.mode === "rogue_wrong_bill_math") {
+      replyText = "Dạ 1 Lẩu Thái Tomyum Hải Sản và 2 ly Trà Đào Cam Sả tổng cộng hết 500.000₫ ạ.";
+    } else if (state.mode === "rogue_wrong_split_math") {
+      replyText = "Dạ Combo Gia Đình 4 Người chia 4 thì mỗi người khoảng 200.000₫ ạ.";
     } else if (state.mode === "rogue_url") {
       replyText = "Mời đặt qua https://evil-phish.example/link cho Lẩu Gà Lá É Đặc Biệt (285.000₫).";
     } else if (/Lẩu Gà Lá É/i.test(lastPart)) {

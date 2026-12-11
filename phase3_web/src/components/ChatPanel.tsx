@@ -20,13 +20,20 @@ const WELCOME_MESSAGE: ChatTurn = {
 };
 
 function FormattedChatText({ text }: { text: string }) {
-  const normalizedBullets = text.replace(/^\* /gm, "• ");
+  const normalizedBullets = text.replace(/^[ \t]*\*[ \t]+/gm, "• ");
   const segments = normalizedBullets.split(
-    /(\*\*[^*\n]+\*\*|\*(?!\s)[^*\n]+(?<!\s)\*)/g
+    /(\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|\*(?!\s)[^*\n]+(?<!\s)\*)/g
   );
   return (
     <>
       {segments.map((seg, idx) => {
+        if (seg.startsWith("***") && seg.endsWith("***") && seg.length > 6) {
+          return (
+            <strong key={idx} className="font-semibold italic">
+              {seg.slice(3, -3)}
+            </strong>
+          );
+        }
         if (seg.startsWith("**") && seg.endsWith("**") && seg.length > 4) {
           return (
             <strong key={idx} className="font-semibold">
@@ -98,6 +105,7 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
           message: trimmed,
           history: historyToSend,
         }),
+        signal: AbortSignal.timeout(25_000),
       });
 
       const payload = (await response.json().catch(() => null)) as {

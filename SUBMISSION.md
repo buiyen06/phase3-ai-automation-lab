@@ -5,7 +5,7 @@
 - **GitHub Repo (Public):** https://github.com/buiyen06/phase3-ai-automation-lab
 - **Web Live (Vercel):** https://phase3web.vercel.app
 - **Trang Admin:** https://phase3web.vercel.app/admin
-- **Mã PIN test Sandbox (`/admin`):** `bnx-sbx-8e9a46ede197`
+- **Mã PIN test Sandbox (`/admin`):** `bnx-sbx-8e9a46ede197` (chỉ dùng cho môi trường Lab Sandbox để Mentor kiểm định `/admin`, tách biệt hoàn toàn với Production)
 - **Ảnh bằng chứng:** `docs/telegram_proof.png` (tin nhắn đơn đặt bàn thật nhảy về Telegram) và `docs/chatbot_proof.png` (ảnh chụp Trợ lý AI trên Mobile `390×844` tại https://phase3web.vercel.app)
 
 ### Tóm tắt kết quả kiểm chứng
