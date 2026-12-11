@@ -16,7 +16,6 @@ phase3-ai-automation-lab/
 ├── .gitignore
 ├── GEMINI.md
 ├── README.md
-├── SECURITY_AUDIT.md
 ├── SUBMISSION.md
 ├── docs/                        # Ảnh bằng chứng thật khi chạy với khóa live
 ├── phase3_lead_pipeline/

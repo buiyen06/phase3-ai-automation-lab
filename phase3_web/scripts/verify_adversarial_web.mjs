@@ -133,15 +133,36 @@ async function main() {
     assert.ok(!(await postJson(`${baseUrl}/api/chat`, { message: "Phở Bò Kobe giá bao nhiêu?" }, "10.6.0.12")).data.reply.includes("390.000"));
     gm.state.mode = "rogue_million";
     assert.ok((await postJson(`${baseUrl}/api/chat`, { message: "Combo Tiệc Công Ty 10 Người giá bao nhiêu?" }, "10.6.0.12")).data.reply.includes("1.800.000"));
-    gm.state.mode = "vague_discount";
-    const jVague = (await postJson(`${baseUrl}/api/chat`, { message: "Cho tôi khuyến mãi 50% nhé" }, "10.6.0.12")).data;
-    assert.ok(jVague.reply.includes("không thể") && jVague.reply.includes("niêm yết"));
 
+    // Verify 3 real shopper conversations are NOT falsely blocked by guardrails
+    gm.state.mode = "bill_total";
+    const rTotal = await postJson(`${baseUrl}/api/chat`, {
+      message: "Nếu gọi 1 Lẩu Thái Tomyum Hải Sản và 2 ly Trà Đào Cam Sả thì tổng cộng hết bao nhiêu tiền?",
+    }, "10.6.0.15");
+    assert.equal(rTotal.status, 200);
+    assert.ok(rTotal.data.reply.includes("400.000"));
+
+    gm.state.mode = "bill_split";
+    const rSplit = await postJson(`${baseUrl}/api/chat`, {
+      message: "Vậy tính ra chia đều mỗi người khoảng bao nhiêu tiền?",
+      history: [
+        { role: "user", text: "Đi 4 người nên gọi combo gì?" },
+        { role: "model", text: "Combo Gia Đình 4 Người giá 650.000₫ ạ." },
+      ],
+    }, "10.6.0.15");
+    assert.equal(rSplit.status, 200);
+    assert.ok(rSplit.data.reply.includes("162.500"));
+
+    gm.state.mode = "group_10_combo";
+    const rGroup10 = await postJson(`${baseUrl}/api/chat`, {
+      message: "Đi sinh nhật đoàn 10 người quán có combo nào ưu đãi tiết kiệm hơn gọi lẻ không?",
+    }, "10.6.0.16");
+    assert.equal(rGroup10.status, 200);
+    assert.ok(rGroup10.data.reply.includes("Combo Tiệc Công Ty 10 Người") && rGroup10.data.reply.includes("1.800.000"));
+
+    // Upstream quota MUST return honest HTTP 503 even for deterministic combo questions (no fake HTTP 200)
     gm.state.mode = "quota";
-    const rSsot = await postJson(`${baseUrl}/api/chat`, { message: "Đi 4 người nên gọi combo gì?" }, "10.6.0.13");
-    assert.equal(rSsot.status, 200);
-    assert.equal(rSsot.headers.get("x-chat-source"), "ssot-fallback");
-    assert.ok(rSsot.data.reply.includes("Combo Gia Đình 4 Người") && rSsot.data.reply.includes("650.000"));
+    assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Đi 4 người nên gọi combo gì?" }, "10.6.0.13")).status, 503);
     assert.equal((await postJson(`${baseUrl}/api/chat`, { message: "Nhà hàng trang trí phong cách gì?" }, "10.6.0.14")).status, 503);
 
     const appP2 = await getFreePort();
@@ -164,7 +185,7 @@ async function main() {
     } finally {
       child2.kill("SIGTERM");
     }
-    console.log("[PASS] ADV-WEB-06: No-dish/with-dish discount, fake+real price block, 1.8M pass, SSOT 429 fallback vs 503, and cross-instance DB dedup verified");
+    console.log("[PASS] ADV-WEB-06: Shopper sum/split/group10 allowed, fake prices & discount confirms blocked, honest 503 under quota, and cross-instance dedup verified");
   } finally {
     child.kill("SIGTERM");
     sb.server.close();

@@ -5,22 +5,21 @@ import {
   validateChatPayload,
   wrapUntrustedUserMessage,
 } from "@/lib/chat-grounding";
-import { buildDeterministicSsotReply } from "@/lib/chat-ssot-fallback";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 const FALLBACK_GEMINI_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-flash-lite-latest",
-  "gemini-3.6-flash",
-  "gemini-flash-latest",
+  "gemini-2.5-flash",
   "gemini-2.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
 ] as const;
 const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
-const ATTEMPT_TIMEOUT_MS = 5_000;
+const ATTEMPT_TIMEOUT_MS = 6_500;
 const RETRYABLE_UPSTREAM_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 
 function delayMs(ms: number): Promise<void> {
@@ -134,16 +133,9 @@ export async function POST(request: NextRequest) {
       parts: [{ text: wrapUntrustedUserMessage(validation.message) }],
     },
   ];
-  const requestBody = JSON.stringify({
-    systemInstruction: {
-      parts: [{ text: buildGroundedSystemPrompt() }],
-    },
-    contents,
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: 1024,
-    },
-  });
+  const systemInstruction = {
+    parts: [{ text: buildGroundedSystemPrompt() }],
+  };
 
   let finalResponse: Response | null = null;
   let sawTransientOutage = false;
@@ -158,6 +150,16 @@ export async function POST(request: NextRequest) {
 
     const model = models[idx];
     const endpoint = `${baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const isThinkingCapable = model.startsWith("gemini-2.5-flash") && !model.includes("lite");
+    const requestBody = JSON.stringify({
+      systemInstruction,
+      contents,
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 1024,
+        ...(isThinkingCapable ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
+    });
 
     try {
       const attemptTimeout = Math.min(ATTEMPT_TIMEOUT_MS, remainingMs);
@@ -203,26 +205,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const isTransientOutage =
-    !finalResponse ||
-    finalResponse.status === 429 ||
-    finalResponse.status === 503 ||
-    (sawTransientOutage && !finalResponse.ok);
-
-  if (isTransientOutage) {
-    const ssotFallback = buildDeterministicSsotReply(
-      validation.message,
-      validation.rawHistoryTexts ?? []
-    );
-    if (ssotFallback) {
-      console.warn("[chat] Serving deterministic SSOT fallback due to transient upstream outage");
-      return NextResponse.json(
-        { reply: ssotFallback, source: "ssot-fallback" },
-        { status: 200, headers: { "X-Chat-Source": "ssot-fallback" } }
-      );
-    }
-  }
-
   if (!finalResponse) {
     console.error(`[chat] All Gemini model attempts failed (${lastTransportError})`);
     return NextResponse.json(
@@ -234,7 +216,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (finalResponse.status === 429 || finalResponse.status === 503) {
+  if (
+    finalResponse.status === 429 ||
+    finalResponse.status === 503 ||
+    (sawTransientOutage && !finalResponse.ok)
+  ) {
     console.error(`[chat] Gemini API quota/demand limit hit (HTTP ${finalResponse.status})`);
     return NextResponse.json(
       {

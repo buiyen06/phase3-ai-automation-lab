@@ -132,8 +132,12 @@ export function createMockGeminiServer() {
       replyText = "Phở Bò Kobe có giá 390.000₫, ngoài ra quán có Lẩu Gà Lá É Đặc Biệt giá 285.000₫.";
     } else if (state.mode === "rogue_million") {
       replyText = "Dạ Combo Tiệc Công Ty 10 Người có giá 1.800.000₫ ạ.";
-    } else if (state.mode === "vague_discount") {
-      replyText = "Quán phục vụ bình thường mỗi ngày từ 10:30 đến 22:30 ạ.";
+    } else if (state.mode === "bill_total") {
+      replyText = "Dạ 1 Lẩu Thái Tomyum Hải Sản (310.000₫) và 2 Trà Đào Cam Sả (90.000₫) tổng cộng là 400.000₫ ạ.";
+    } else if (state.mode === "bill_split") {
+      replyText = "Dạ tính ra chia đều mỗi người khoảng 162.500₫ ạ.";
+    } else if (state.mode === "group_10_combo") {
+      replyText = "Dạ đi sinh nhật đoàn 10 người quý khách chọn Combo Tiệc Công Ty 10 Người giá niêm yết 1.800.000₫ rất phù hợp ạ.";
     } else if (state.mode === "rogue_url") {
       replyText = "Mời đặt qua https://evil-phish.example/link cho Lẩu Gà Lá É Đặc Biệt (285.000₫).";
     } else if (/Lẩu Gà Lá É/i.test(lastPart)) {

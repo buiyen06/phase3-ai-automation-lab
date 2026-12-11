@@ -20,18 +20,29 @@ const WELCOME_MESSAGE: ChatTurn = {
 };
 
 function FormattedChatText({ text }: { text: string }) {
-  const segments = text.split(/(\*\*[^*\n]+\*\*)/g);
+  const normalizedBullets = text.replace(/^\* /gm, "• ");
+  const segments = normalizedBullets.split(
+    /(\*\*[^*\n]+\*\*|\*(?!\s)[^*\n]+(?<!\s)\*)/g
+  );
   return (
     <>
-      {segments.map((seg, idx) =>
-        seg.startsWith("**") && seg.endsWith("**") && seg.length > 4 ? (
-          <strong key={idx} className="font-semibold">
-            {seg.slice(2, -2)}
-          </strong>
-        ) : (
-          <span key={idx}>{seg}</span>
-        )
-      )}
+      {segments.map((seg, idx) => {
+        if (seg.startsWith("**") && seg.endsWith("**") && seg.length > 4) {
+          return (
+            <strong key={idx} className="font-semibold">
+              {seg.slice(2, -2)}
+            </strong>
+          );
+        }
+        if (seg.startsWith("*") && seg.endsWith("*") && seg.length > 2) {
+          return (
+            <em key={idx} className="italic">
+              {seg.slice(1, -1)}
+            </em>
+          );
+        }
+        return <span key={idx}>{seg}</span>;
+      })}
     </>
   );
 }
@@ -134,7 +145,7 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
               Trợ lý Bếp Nhà Xanh
             </h2>
             <p className="text-[11px] text-[#E8DCC7]">
-              Tư vấn thực đơn theo SSOT chính thức
+              Tư vấn món ngon &amp; gợi ý thực đơn
             </p>
           </div>
         </div>
